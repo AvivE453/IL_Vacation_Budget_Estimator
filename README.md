@@ -6,10 +6,10 @@ Estimates the total cost of a vacation from Israel (flights for every traveler p
 rooms for every night) across 103 destinations, and ranks them by price. It started as a
 database course project.
 
-The core data problem: flight prices and hotel prices come from two independent sources that
-identify places differently. Flights use airport codes (`BCN`), hotels use city names
-(`"Barcelona"`). A hand-curated `destinations` table maps both to one internal id, and every
-query joins through it. Missing data is shown to the user, never silently treated as zero.
+Flight prices and hotel prices come from two independent sources that identify places
+differently: flights by airport code (`BCN`), hotels by city name (`"Barcelona"`). A
+hand-curated `destinations` table maps both to one internal id, and every query joins
+through it.
 
 **Live:** https://d2r41mkrvtiz2x.cloudfront.net (Hebrew interface; AWS Lambda + CloudFront, the
 database on Neon).
@@ -24,6 +24,20 @@ database on Neon).
 | **Frontend** (`frontend/`) | React 19 + TypeScript (Vite), a Hebrew right-to-left interface. Its API types are generated from the API's OpenAPI schema. |
 
 How each part is designed, in more depth: [docs/database.md](docs/database.md), [docs/etl.md](docs/etl.md), [docs/api.md](docs/api.md), [docs/frontend.md](docs/frontend.md), [docs/testing.md](docs/testing.md), [docs/cloud.md](docs/cloud.md).
+
+## Challenges
+
+- **The flight API is a cache, not a search.** It only has dates real users searched, so requiring
+  exact dates returned nothing for the default search. The estimate takes the nearest dates (up to
+  4 days off), prices the hotel for that flight's nights, and never ranks exact and nearby together.
+- **Newest price or cheapest?** The collector gets only the cheapest flight per date pair, so a
+  newer, pricier quote most likely means the cheap seats are gone. The estimate trusts each trip's
+  newest price, judged per trip rather than against today, so a missed collection run empties nothing.
+- **Missing data must neither vanish nor look free.** An inner `JOIN` would drop a destination with
+  no hotel price, and a zero would rank it cheapest. It stays `NULL` through `LEFT JOIN`s, and the
+  filters run in a fixed order (missing data, budget, exact dates), so an empty result says why.
+
+Each rule is locked in by a test; the full reasoning: [docs/api.md](docs/api.md#the-rules-and-their-order).
 
 ## In the cloud
 
