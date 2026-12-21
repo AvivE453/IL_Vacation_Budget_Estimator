@@ -14,11 +14,15 @@ through it.
 **Live:** https://d2r41mkrvtiz2x.cloudfront.net (Hebrew interface; AWS Lambda + CloudFront, the
 database on Neon).
 
+**Stack:** Python 3.12, FastAPI, Pydantic, PostgreSQL 16 (raw SQL, no ORM), React 19 + TypeScript,
+TanStack Query, AWS (Lambda, API Gateway, CloudFront, S3, EventBridge Scheduler, CloudWatch),
+Terraform, Neon, GitHub Actions (CI/CD), pytest, Vitest, Playwright.
+
 ## How it works
 
 | Layer | What it does |
 |---|---|
-| **ETL** (`etl/`) | Collects flight prices from the [Travelpayouts Data API](https://travelpayouts-data-api.readthedocs.io/), hotel prices from [SerpApi's Google Hotels API](https://serpapi.com/google-hotels-api), and exchange rates from [Frankfurter](https://www.frankfurter.dev). Runs on a schedule on AWS (flights daily). |
+| **ETL** (`etl/`) | Python collectors that gather flight prices from the [Travelpayouts Data API](https://travelpayouts-data-api.readthedocs.io/), hotel prices from [SerpApi's Google Hotels API](https://serpapi.com/google-hotels-api), and exchange rates from [Frankfurter](https://www.frankfurter.dev). They run on a schedule on AWS (flights daily). |
 | **Database** (`sql/`) | PostgreSQL 16, raw SQL with no ORM. Flight prices are append-only, so the price history is kept. |
 | **API** (`api/`, `app/`) | FastAPI, returns JSON. Interactive docs at `/docs` while it runs. |
 | **Frontend** (`frontend/`) | React 19 + TypeScript (Vite), a Hebrew right-to-left interface. Its API types are generated from the API's OpenAPI schema. |
