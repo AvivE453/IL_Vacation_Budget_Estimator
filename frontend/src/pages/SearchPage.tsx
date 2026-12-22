@@ -79,7 +79,12 @@ export default function SearchPage() {
       {/* A new key per search: React builds a fresh EstimateResults, so the
           tier picked for the last search doesn't carry over to this one. */}
       {estimate.data && (
-        <EstimateResults key={estimate.data.search_id} request={estimate.variables} response={estimate.data} />
+        <EstimateResults
+          key={estimate.data.search_id}
+          request={estimate.variables}
+          response={estimate.data}
+          destinations={destinations.data ?? []}
+        />
       )}
     </>
   );

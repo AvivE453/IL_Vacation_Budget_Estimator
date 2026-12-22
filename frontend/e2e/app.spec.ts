@@ -17,11 +17,11 @@ test("an estimate is ranked, saved, and found again in the history", async ({ pa
   await fillDatesAndBudget(page);
   await page.getByRole("button", { name: "מצאו לי יעדים" }).click();
 
-  const rows = page.getByRole("table").getByRole("row");
-  await expect(rows.nth(1)).toContainText("ברצלונה");
-  await expect(rows.nth(1)).toContainText("5,200 ₪"); // 2 x 300 + 7 x 100 = $1300
-  await expect(rows.nth(2)).toContainText("רומא");
-  await expect(rows.nth(2)).toContainText("5,360 ₪"); // 2 x 250 + 7 x 120 = $1340
+  const cards = page.getByRole("article");
+  await expect(cards.nth(0)).toContainText("ברצלונה");
+  await expect(cards.nth(0)).toContainText("5,200 ₪"); // 2 x 300 + 7 x 100 = $1300
+  await expect(cards.nth(1)).toContainText("רומא");
+  await expect(cards.nth(1)).toContainText("5,360 ₪"); // 2 x 250 + 7 x 120 = $1340
 
   // Luxury: Barcelona 2 x 300 + 7 x 250 = $2350 = 9400 ILS, over the budget.
   await page.getByRole("button", { name: "מלון יוקרתי" }).click();
@@ -69,4 +69,15 @@ test("the data-quality page shows the gaps", async ({ page }) => {
   await expect(page.getByRole("row", { name: /^ברצלונה ספרד/ })).toContainText("היום");
   // Madrid has no data at all in these tests: a gap, not a zero price.
   await expect(page.getByRole("row", { name: /^מדריד ספרד/ })).toContainText("0--");
+});
+
+test("a click anywhere on a result's card opens that destination", async ({ page }) => {
+  await fillDatesAndBudget(page);
+  await page.getByRole("button", { name: "מצאו לי יעדים" }).click();
+
+  // On the photo, far from the button: the link is stretched over the card by CSS.
+  await page.getByRole("article").nth(1).click({ position: { x: 100, y: 60 } });
+
+  await expect(page).toHaveURL(/\/destinations\/\d+\?depart_date=2030-06-01/);
+  await expect(page.getByRole("heading", { name: "רומא, איטליה" })).toBeVisible();
 });

@@ -38,10 +38,11 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `src/App.tsx` | The routes |
 | `src/Layout.tsx` | The header and menu every page shares; the page renders into its `<Outlet />` |
 | `src/pages/` | One component per route |
-| `src/components/` | The parts the pages use: the search form, the results, the date grid, the age tag |
+| `src/components/` | The parts the pages use: the search form, the results and their cards, the date grid, the age tag |
 | `src/api/` | The typed client (`client.ts`) and the generated types (`schema.d.ts`) |
 | `src/queryClient.ts` | The query cache and its retry rule |
 | `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names) and the destination view's URL |
+| `src/photos/`, `src/destinationPhotos.ts` | The destinations' photos, named by airport code, and each one's credit |
 | `src/styles.css` | All the styling |
 | `src/test/`, `*.test.tsx`, `e2e/` | Component tests (Vitest) and end-to-end tests (Playwright) |
 
@@ -130,10 +131,19 @@ tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-center
   traveler count sets rooms to one per four people. The budget's number field and slider share
   one value. Switching the currency doesn't convert the amount.
 - **[EstimateResults](../frontend/src/components/EstimateResults.tsx)** shows the request that
-  was sent (`estimate.variables`), not the form's current values. Each row links to the
-  destination view with the same search. It tells apart the three empty cases the API reports:
+  was sent (`estimate.variables`), not the form's current values. Each destination is a card
+  that links to the destination view with the same search. It tells apart the three empty cases the API reports:
   results, missing data (`has_missing_data`: not the budget's fault), and nothing within budget.
   With no exchange rate for the currency, amounts are in USD and nothing is filtered.
+
+- **[DestinationCard](../frontend/src/components/DestinationCard.tsx)**: the photo, the flights, the
+  hotel, the total and what is left of the budget. The prices' ages turn amber by the same limits as
+  `AgeTag`. The country and the airport code come from the destinations list, since an estimate
+  doesn't carry them. The card has one link to the trip, stretched over it by CSS (`.card-link::after`);
+  the photo's credit sits above it, so it stays clickable.
+- **Photos** are from Wikimedia Commons under free licenses that require a credit next to the photo.
+  To add one, put `src/photos/<airport code>.webp` (about 720x480) and its entry in `CREDITS`; a test fails on
+  a photo without a credit. A destination without a photo shows a plain blue background.
 
 ## The destination view
 

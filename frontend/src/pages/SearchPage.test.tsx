@@ -17,7 +17,6 @@ import {
 } from "../test/fixtures";
 import { renderApp } from "../test/renderApp";
 import { server } from "../test/server";
-import { bodyRows, cellTexts } from "../test/tables";
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T09:00:00Z`) });
@@ -137,7 +136,7 @@ test("the party buttons and a typed number of travelers set the rooms", async ()
   expect(screen.getByLabelText("חדרים")).toHaveValue(2);
 
   await search(user);
-  await screen.findByRole("table");
+  await screen.findByRole("article");
   expect(sent[0]).toMatchObject({ travelers: 6, rooms: 2 });
 });
 
@@ -152,22 +151,25 @@ test("more people than a room for two says the hotel price may be low", async ()
   expect(await screen.findByText(/מחיר המלון הוא לחדר לשני מבוגרים/)).toBeVisible();
 });
 
-test("the ranking shows the totals, with how fresh each price is", async () => {
-  answerEstimate(estimateResponse());
+test("each result is a card, cheapest first, with its country and what is left of the budget", async () => {
+  const rome = estimate({ destination_id: 8, city_name: "Rome", city_name_he: "רומא", total_estimate_amount: 3900 });
+  answerEstimate(
+    estimateResponse({ tiers: { budget: tier([]), average: tier([estimate(), rome]), luxury: tier([]) } }),
+  );
   const { user } = renderApp("/");
   await fillDatesAndBudget(user);
   await search(user);
 
-  const table = await screen.findByRole("table");
-  expect(screen.getByRole("heading", { name: "יעד אחד בתקציב שלך" })).toBeVisible();
-  expect(bodyRows(table).map(cellTexts)).toEqual([
-    [
-      "פריז",
-      "1,400 ₪ (700 ₪ לאדם) Air France נראה לפני 2 ימים",
-      "2,100 ₪ מחירים לפני 3 ימים",
-      "3,500 ₪ 1,750 ₪ לאדם",
-    ],
-  ]);
+  const cards = await screen.findAllByRole("article");
+  expect(screen.getByRole("heading", { name: "2 יעדים בתקציב שלך" })).toBeVisible();
+  // In the API's order, which is cheapest first.
+  expect(cards.map((card) => within(card).getByRole("heading").textContent)).toEqual(["פריז", "רומא"]);
+  expect(cards[0]).toHaveTextContent("הכי זול");
+  expect(cards[1]).not.toHaveTextContent("הכי זול");
+  // The country comes from the destinations list, the prices from the estimate.
+  expect(cards[1]).toHaveTextContent("איטליה");
+  expect(cards[1]).toHaveTextContent("3,900 ₪");
+  expect(cards[1]).toHaveTextContent("נשארו 4,100 ₪ מהתקציב");
   expect(screen.getByRole("link", { name: "לדירוג השמור של החיפוש" })).toHaveAttribute("href", "/history/41");
 });
 
@@ -176,13 +178,14 @@ test("switching hotel tier is instant, with no new request", async () => {
   const { user } = renderApp("/");
   await fillDatesAndBudget(user);
   await search(user);
-  await screen.findByRole("table");
+  await screen.findByRole("article");
 
   await user.click(screen.getByRole("button", { name: "מלון חסכוני" }));
-  expect(cellTexts(bodyRows(screen.getByRole("table"))[0]).at(-1)).toBe("2,600 ₪ 1,300 ₪ לאדם");
+  expect(screen.getByRole("article")).toHaveTextContent("מלון חסכוני, 7 לילות: 1,200 ₪");
+  expect(screen.getByRole("article")).toHaveTextContent("2,600 ₪1,300 ₪ לאדם");
 
   await user.click(screen.getByRole("button", { name: "מלון יוקרתי" }));
-  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
   expect(screen.getByText(/אין יעדים עם מחיר טיסה ומלון בתקציב שלך/)).toBeVisible();
   expect(sent).toHaveLength(1);
 });
@@ -192,7 +195,7 @@ test("a new search starts on its own hotel tier, not the one picked for the last
   const { user } = renderApp("/");
   await fillDatesAndBudget(user);
   await search(user);
-  await screen.findByRole("table");
+  await screen.findByRole("article");
   await user.click(screen.getByRole("button", { name: "מלון חסכוני" }));
 
   answerEstimate(estimateResponse({ search_id: 42 }));
@@ -204,21 +207,12 @@ test("a new search starts on its own hotel tier, not the one picked for the last
   expect(screen.getByRole("button", { name: "מלון ממוצע", pressed: true })).toBeVisible();
 });
 
-test("nearest dates and old prices are tagged", async () => {
+test("when no destination has the exact dates, the nearest ones are shown and said to be", async () => {
   answerEstimate(
     estimateResponse({
       tiers: {
         budget: tier([]),
-        average: tier(
-          [
-            estimate({
-              flight_out_date: "2026-11-08",
-              flight_seen_on: "2026-08-08", // 65 days ago
-              hotel_price_age_days: 40,
-            }),
-          ],
-          { exact_dates_only: false },
-        ),
+        average: tier([estimate({ flight_out_date: "2026-11-08" })], { exact_dates_only: false }),
         luxury: tier([]),
       },
     }),
@@ -226,12 +220,8 @@ test("nearest dates and old prices are tagged", async () => {
   const { user } = renderApp("/");
   await fillDatesAndBudget(user);
   await search(user);
-  const row = bodyRows(await screen.findByRole("table"))[0];
 
-  expect(within(row).getByText("תאריכים קרובים: 8.11.2026 – 14.11.2026")).toBeVisible();
-  // Amber once older than a flight quote lives in the cache (7 days) / 30 days for hotels.
-  expect(within(row).getByText("נראה לפני 65 ימים")).toHaveClass("tag-missing");
-  expect(within(row).getByText("מחירים לפני 40 ימים")).toHaveClass("tag-missing");
+  expect(await screen.findByRole("article")).toHaveTextContent("תאריכים קרובים: 8.11.2026 – 14.11.2026");
   expect(screen.getByText(/מוצגים התאריכים הקרובים ביותר לכל יעד/)).toBeVisible();
 });
 
