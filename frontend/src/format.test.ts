@@ -14,6 +14,7 @@ import {
   nights,
   nightsBetween,
   shortDate,
+  stops,
   todayIso,
 } from "./format";
 
@@ -76,4 +77,8 @@ test("nights, clock and duration", () => {
   expect([clock("18:55:00"), clock(null)]).toEqual(["18:55", "-"]);
   expect([legTime("2026-11-07", "18:55:00"), legTime("2026-11-07", null)]).toEqual(["ש׳ 7.11, 18:55", "ש׳ 7.11"]);
   expect([duration(305), duration(60), duration(null)]).toEqual(["5:05", "1:00", "-"]);
+});
+
+test("stops are named in words, with Hebrew's singular", () => {
+  expect([0, 1, 2].map(stops)).toEqual(["ישירה", "עצירה אחת", "2 עצירות"]);
 });

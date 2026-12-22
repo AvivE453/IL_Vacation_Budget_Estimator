@@ -3,28 +3,30 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { api, ApiError, type Schemas, unwrap } from "../api/client";
-import AgeTag, { FLIGHT_STALE_AFTER_DAYS, HOTEL_STALE_AFTER_DAYS } from "../components/AgeTag";
+import AgeTag, { HOTEL_STALE_AFTER_DAYS } from "../components/AgeTag";
 import DateGrid from "../components/DateGrid";
+import FlightCard from "../components/FlightCard";
 import PhotoCredit from "../components/PhotoCredit";
 import { destinationPhoto } from "../destinationPhotos";
 import {
   cityName,
   countryName,
   crowdedRoomNote,
-  daysSince,
-  duration,
   formatDate,
   money,
   nights,
   nightsBetween,
   TIER_NAMES,
-  legTime,
   rooms,
   TIERS,
   travelers,
 } from "../format";
+import { aviasalesUrl, googleHotelsUrl } from "../links";
 
 type Currency = Schemas["EstimateRequest"]["budget_currency"] & string;
+
+// The cheapest ones: a live search can bring over 20, which would push the date grid far down.
+const FLIGHTS_SHOWN_FIRST = 5;
 
 // What the live search for the exact dates did. "empty" is the common case:
 // its cache only holds dates people have searched - not a failure.
@@ -43,6 +45,7 @@ export default function DestinationPage() {
   const destinationId = Number(useParams().destinationId);
   const [searchParams, setSearchParams] = useSearchParams();
   const [directOnly, setDirectOnly] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const query = {
     depart_date: searchParams.get("depart_date") ?? "",
@@ -101,10 +104,22 @@ export default function DestinationPage() {
   const flights = t.flights.filter(
     (f) => !directOnly || (f.outbound_stops === 0 && (f.return_stops === 0 || f.return_stops === null)),
   );
+  const shownFlights = showAll ? flights : flights.slice(0, FLIGHTS_SHOWN_FIRST);
   // A flight's price is per traveler; the hotel's total already covers every room.
   const partyCost = (flightPrice: number) => flightPrice * query.travelers + (hotel?.total_amount ?? 0);
   const roomNote = crowdedRoomNote(query.travelers, query.rooms);
   const requestedNights = nightsBetween(query.depart_date, query.return_date);
+  const flightSearchUrl = (depart: string, back: string) =>
+    aviasalesUrl({
+      origin: query.origin_iata,
+      destination: t.destination.iata_code,
+      depart,
+      back,
+      travelers: query.travelers,
+    });
+  // The hotel is priced for the flights found, which may be a few days off the requested dates.
+  const checkIn = t.flight_out_date ?? query.depart_date;
+  const checkOut = t.flight_return_date ?? query.return_date;
   const cheapestFlight = t.flights.length > 0 ? Math.min(...t.flights.map((f) => f.price_amount)) : null;
 
   return (
@@ -176,6 +191,37 @@ export default function DestinationPage() {
             </button>
           ))}
         </div>
+        <div className="search-links">
+          <a
+            className="btn"
+            href={googleHotelsUrl({
+              city: t.destination.city_name,
+              country: t.destination.country_name,
+              checkIn,
+              checkOut,
+              currency: t.currency,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            לחיפוש מלון ב{cityName(t.destination)} ↗
+          </a>
+          {t.flights.length === 0 && (
+            <a
+              className="btn"
+              href={flightSearchUrl(query.depart_date, query.return_date)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              לחיפוש טיסה ב-Aviasales ↗
+            </a>
+          )}
+          {/* The dates come before the English name: right after it they'd join its left-to-right run. */}
+          <span className="note">
+            המלונות לתאריכים {formatDate(checkIn)} – {formatDate(checkOut)}, באתר Google Hotels. את מספר האורחים בוחרים
+            שם.
+          </span>
+        </div>
       </div>
 
       {t.flights.length > 0 && (
@@ -186,65 +232,26 @@ export default function DestinationPage() {
             ישירות בלבד
           </label>
           <p className="note">
-            המחירים להלוך-חזור, בלי מזוודה.
+            המחירים להלוך-חזור, בלי מזוודה. השעות הן שעות היציאה.
             {t.source === "collected" && " במחירים שנאספו אין פרטים על משך הטיסה."}
           </p>
-          <div className="table-scroll">
-            <table className="flights-table">
-              <thead>
-                <tr>
-                  <th>חברה</th>
-                  <th>הלוך</th>
-                  <th>חזור</th>
-                  <th>עצירות (הלוך / חזור)</th>
-                  <th>משך בשעות (הלוך / חזור)</th>
-                  <th>מחיר לאדם</th>
-                  <th>המחיר נראה</th>
-                  <th>חיפוש</th>
-                </tr>
-              </thead>
-              <tbody>
-                {flights.map((f, index) => (
-                  // No id of its own: two options can share airline, times and price.
-                  <tr key={index}>
-                    <td>
-                      {f.airline_name ?? f.airline_code ?? "-"}
-                      {f.flight_number && <small> {f.flight_number}</small>}
-                    </td>
-                    <td>{legTime(f.depart_date, f.depart_time)}</td>
-                    <td>{legTime(f.return_date, f.return_time)}</td>
-                    <td>
-                      {f.outbound_stops ?? "-"} / {f.return_stops ?? "-"}
-                    </td>
-                    <td>
-                      {duration(f.outbound_minutes)} / {duration(f.return_minutes)}
-                    </td>
-                    <td className="total">{money(f.price_amount, t.currency)}</td>
-                    <td>
-                      <AgeTag
-                        label="נראה"
-                        days={f.price_seen_on === null ? null : daysSince(f.price_seen_on)}
-                        staleAfter={FLIGHT_STALE_AFTER_DAYS}
-                      />
-                    </td>
-                    <td>
-                      {f.booking_url && (
-                        <a
-                          href={f.booking_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label="לחיפוש הטיסה ב-Aviasales"
-                          title="לחיפוש הטיסה ב-Aviasales"
-                        >
-                          Aviasales ↗
-                        </a>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {/* role: Safari drops a list's own when its bullets are hidden. */}
+          <ul className="flight-list" role="list" aria-label="טיסות">
+            {shownFlights.map((f, index) => (
+              // No id of its own: two options can share airline, times and price.
+              <FlightCard
+                key={index}
+                flight={f}
+                currency={t.currency}
+                searchUrl={flightSearchUrl(f.depart_date, f.return_date)}
+              />
+            ))}
+          </ul>
+          {shownFlights.length < flights.length && (
+            <button type="button" className="btn" onClick={() => setShowAll(true)}>
+              הצגת כל {flights.length} הטיסות
+            </button>
+          )}
           {flights.length === 0 && <p>אין טיסות ישירות בין האפשרויות האלה.</p>}
         </section>
       )}

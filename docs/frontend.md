@@ -41,7 +41,7 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `src/components/` | The parts the pages use: the search form, the results and their cards, the date grid, the age tag |
 | `src/api/` | The typed client (`client.ts`) and the generated types (`schema.d.ts`) |
 | `src/queryClient.ts` | The query cache and its retry rule |
-| `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names) and the destination view's URL |
+| `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names), the destination view's URL, and the links to Aviasales and Google Hotels |
 | `src/photos/`, `src/destinationPhotos.ts` | The destinations' photos, named by airport code, and each one's credit |
 | `src/assets/home.webp` | The search page's header photo; its credit is in `SearchPage.tsx` |
 | `src/styles.css` | All the styling |
@@ -158,8 +158,14 @@ which returns to where the page was scrolled: the results are in the cache, so t
 - **[DestinationPage](../frontend/src/pages/DestinationPage.tsx)**: a header with
   the city's photo beside the text (above it on a phone), a summary (the cheapest
   flight for the whole party plus the hotel for the chosen tier), what the live search did
-  (`live_status`: `found`, `empty`, `failed` or `off`), the tier buttons, and every flight option,
-  with a "direct flights only" filter. The summary always uses the cheapest flight, filter or not.
+  (`live_status`: `found`, `empty`, `failed` or `off`), the tier buttons, and a
+  [card](../frontend/src/components/FlightCard.tsx) per flight option (the five cheapest, and a button
+  for the rest), with a "direct flights only" filter. The summary always uses the cheapest flight, filter or not.
+- **Search links** ([links.ts](../frontend/src/links.ts)), since nothing is booked here: a hotel
+  search on Google Hotels for the nights of the flights found, and a flight search on Aviasales. A
+  live flight keeps the link Travelpayouts returned (one passenger); a collected one, and a trip with
+  no flights, get a link built from the route, dates and number of travelers. Google documents no link
+  format: the dates go in the search text, and the number of guests can't be passed.
 - **[DateGrid](../frontend/src/components/DateGrid.tsx)**: departure dates down the side, return
   dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, colored
   green (cheapest) to orange (priciest) by the flight price, not the total, which would rank the
@@ -194,7 +200,7 @@ which returns to where the page was scrolled: the results are in the cache, so t
   `:root`: navy on warm sand, for text and (as `--accent`) for what to press or is chosen; green only
   for money saved and fresh prices, burnt orange for errors. The photos bring the rest of the color.
   The search form is a grid of four columns, two on a phone; wide tables scroll sideways on a
-  narrow screen; one media query adjusts the headers, form and buttons on phones.
+  narrow screen; media queries adjust the headers, form, buttons and flight cards to it.
 - **The header is sticky**: it stays at the top while the page scrolls; on a phone only the menu's
   row stays. `scroll-padding-top` keeps a field the browser scrolls to from hiding under it.
 - **A chosen button is styled by `[aria-pressed="true"]`**, the same attribute that tells a

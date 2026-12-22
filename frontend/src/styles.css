@@ -231,7 +231,7 @@ nav a.active {
   padding: 0.7rem 1.4rem;
   border: none;
   border-radius: 999px;
-  background: var(--blue);
+  background: var(--accent);
   color: var(--white);
   font: inherit;
   font-weight: 600;
@@ -241,7 +241,7 @@ nav a.active {
 }
 
 .btn:hover {
-  background: var(--blue-dark);
+  background: var(--accent-hover);
 }
 
 .btn:disabled {
@@ -250,14 +250,11 @@ nav a.active {
 }
 
 .btn-go {
-  background: var(--accent);
-  color: var(--white);
   font-size: 1.1rem;
   padding: 0.85rem 2.2rem;
 }
 
 .btn-go:hover {
-  background: var(--accent-hover);
   transform: translateY(-1px);
 }
 
@@ -616,6 +613,14 @@ tbody tr:hover {
   color: var(--blue-dark);
 }
 
+.search-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-block-start: 1rem;
+}
+
 .date-grid th,
 .date-grid td {
   text-align: center;
@@ -777,11 +782,86 @@ tbody tr:hover {
   right: 0.55rem;
 }
 
-/* One line per cell: a date and its time, or an amount and its currency,
-   belong together. On a narrow screen the table scrolls sideways instead. */
-.flights-table td {
+/* --- flight cards ----------------------------------------------------------------- */
+
+.flight-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The airline, the two legs, the price: the same columns in every card, so they line up. */
+.flight-card {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.flight-airline strong {
+  color: var(--blue-dark);
+}
+
+.flight-airline small,
+.flight-price small {
+  color: var(--muted);
+}
+
+.flight-airline small {
+  display: block;
+}
+
+.flight-legs {
+  display: grid;
+  gap: 0.4rem;
+}
+
+/* What doesn't fit beside the date goes under it, whole. */
+.flight-leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
   white-space: nowrap;
-  padding-inline: 0.6rem;
+}
+
+.flight-leg .note:first-child {
+  width: 2.5rem;
+}
+
+.flight-leg strong {
+  width: 7.5rem;
+}
+
+.flight-price {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+}
+
+.flight-price a {
+  color: var(--blue);
+  font-size: 0.9rem;
+}
+
+/* Too narrow for three columns: the legs go under the airline and the price. */
+@media (max-width: 800px) {
+  .flight-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 1rem;
+  }
+
+  .flight-legs {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--border);
+  }
 }
 
 /* --- destination cards ------------------------------------------------------------ */
@@ -921,15 +1001,6 @@ tbody tr:hover {
   display: block;
   font-size: 1rem;
   white-space: nowrap;
-}
-
-.card-link {
-  background: var(--accent);
-  color: var(--white);
-}
-
-.card-link:hover {
-  background: var(--accent-hover);
 }
 
 /* Stretches the link over the card, so a click anywhere on it opens the trip. */

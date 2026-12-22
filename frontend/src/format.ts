@@ -83,7 +83,14 @@ export function legTime(isoDate: string, time: string | null): string {
   return time === null ? shortDate(isoDate) : `${shortDate(isoDate)}, ${clock(time)}`;
 }
 
-// 305 -> "5:05" (hours:minutes; the column header names the unit)
+export function stops(count: number): string {
+  if (count === 0) {
+    return "ישירה";
+  }
+  return count === 1 ? "עצירה אחת" : `${count} עצירות`;
+}
+
+// 305 -> "5:05" (hours:minutes)
 export function duration(minutes: number | null): string {
   if (minutes === null) {
     return "-";

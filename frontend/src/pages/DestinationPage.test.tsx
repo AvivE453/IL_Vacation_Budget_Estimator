@@ -6,7 +6,6 @@ import type { Schemas } from "../api/client";
 import { dateGrid, DEPART, destination, flight, gridCell, RETURN, TODAY, trip } from "../test/fixtures";
 import { renderApp } from "../test/renderApp";
 import { server } from "../test/server";
-import { bodyRows, cellTexts } from "../test/tables";
 
 const TRIP_URL = `/destinations/7?depart_date=${DEPART}&return_date=${RETURN}&origin_iata=TLV&currency=ILS&tier=average&budget=7500`;
 
@@ -39,8 +38,8 @@ function answer(tripBody: Schemas["Trip"], grid: Schemas["DateGrid"] = dateGrid(
   return { tripDates, gridDates };
 }
 
-function flightsTable() {
-  return screen.getAllByRole("table").find((t) => !t.classList.contains("date-grid"))!;
+function flightCards() {
+  return within(screen.getByRole("list", { name: "טיסות" })).getAllByRole("listitem");
 }
 
 test("shows every live option with its dates, the hotel, and booking links", async () => {
@@ -53,19 +52,17 @@ test("shows every live option with its dates, the hotel, and booking links", asy
   expect(screen.getByText("7,045 ₪")).toBeVisible();
   expect(screen.getByText("(900 ₪ ללילה)")).toBeVisible();
   expect(screen.getByText(/בלי מזוודה/)).toBeVisible();
-  expect(bodyRows(flightsTable()).map(cellTexts)[0]).toEqual([
-    "Air France 975",
-    "ש׳ 7.11, 15:55", // the flights' own dates, not just times
-    "ש׳ 14.11, 09:00",
-    "0 / 0",
-    "4:50 / 4:15",
-    "1,460 ₪",
-    "נראה לפני 6 ימים",
-    "Aviasales ↗",
-  ]);
-  expect(within(flightsTable()).getAllByRole("link", { name: "לחיפוש הטיסה ב-Aviasales" })[0]).toHaveAttribute(
+  const [first, second] = flightCards();
+  expect(first).toHaveTextContent("Air Franceטיסה 975");
+  // Each leg with the flight's own date, not just its time.
+  expect(first).toHaveTextContent("הלוךש׳ 7.11, 15:55ישירה · 4:50 שעות");
+  expect(first).toHaveTextContent("חזורש׳ 14.11, 09:00ישירה · 4:15 שעות");
+  expect(first).toHaveTextContent("1,460 ₪ לאדם");
+  expect(first).toHaveTextContent("נראה לפני 6 ימים");
+  expect(second).toHaveTextContent("הלוךש׳ 7.11, 15:55עצירה אחת · 4:50 שעות");
+  expect(within(first).getByRole("link", { name: /לחיפוש ב-Aviasales/ })).toHaveAttribute(
     "href",
-    "https://www.aviasales.com/search/TLV0711PAR14111",
+    "https://www.aviasales.com/search/TLV0711PAR14111?search_date=06102026",
   );
 });
 
@@ -77,7 +74,7 @@ test("for a couple, flights are per traveler and the total is for both", async (
   // 2 x 745 + 6300 (one room) = 7790.
   expect(screen.getByText("7,790 ₪")).toBeVisible();
   expect(screen.getByText("3,895 ₪ לאדם")).toBeVisible();
-  expect(cellTexts(bodyRows(flightsTable())[0])[5]).toBe("1,460 ₪"); // the list stays per traveler
+  expect(flightCards()[0]).toHaveTextContent("1,460 ₪ לאדם"); // the list stays per traveler
 });
 
 test("direct-only hides flights with a stop", async () => {
@@ -87,7 +84,31 @@ test("direct-only hides flights with a stop", async () => {
 
   await user.click(screen.getByLabelText("טיסות ישירות בלבד"));
 
-  expect(bodyRows(flightsTable()).map((row) => cellTexts(row)[0])).toEqual(["Air France 975"]);
+  expect(flightCards()).toHaveLength(1);
+  expect(flightCards()[0]).toHaveTextContent("Air France");
+});
+
+test("shows the five cheapest flights first, and the rest on request", async () => {
+  answer(trip({ flights: [1, 2, 3, 4, 5, 6, 7].map((n) => flight({ price_amount: n * 100 })) }));
+  const { user } = renderApp(TRIP_URL);
+  await screen.findByRole("heading", { name: "פריז, צרפת" });
+
+  expect(flightCards()).toHaveLength(5);
+  expect(flightCards()[4]).toHaveTextContent("500 ₪");
+
+  await user.click(screen.getByRole("button", { name: "הצגת כל 7 הטיסות" }));
+
+  expect(flightCards()).toHaveLength(7);
+  expect(screen.queryByRole("button", { name: /הצגת כל/ })).not.toBeInTheDocument();
+});
+
+test("five flights are all shown, with no button for more", async () => {
+  answer(trip({ flights: [1, 2, 3, 4, 5].map((n) => flight({ price_amount: n * 100 })) }));
+  renderApp(TRIP_URL);
+  await screen.findByRole("heading", { name: "פריז, צרפת" });
+
+  expect(flightCards()).toHaveLength(5);
+  expect(screen.queryByRole("button", { name: /הצגת כל/ })).not.toBeInTheDocument();
 });
 
 test("a tier with no hotel price says so", async () => {
@@ -124,9 +145,61 @@ test("when the live search has nothing for these dates, it says so and which col
   expect(note).toHaveTextContent("מוצגים מחירים שנאספו לתאריכים הקרובים: 8.11.2026 – 14.11.2026.");
   expect(note).toHaveTextContent("התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים.");
   expect(note).not.toHaveTextContent("נכשל"); // an empty answer isn't a failure
-  // No durations or booking link on collected prices, and no return stops on ones stored before 2026-10-17.
-  expect(cellTexts(bodyRows(flightsTable())[0]).slice(3, 5)).toEqual(["0 / -", "- / -"]);
-  expect(within(flightsTable()).queryByRole("link")).not.toBeInTheDocument();
+  // No durations on collected prices, and no return stops on ones stored before 2026-10-17.
+  const [outbound, back] = flightCards()[0].querySelectorAll(".flight-leg");
+  expect(outbound).toHaveTextContent(/^הלוךש׳ 7.11, 15:55ישירה$/);
+  expect(back).toHaveTextContent(/^חזורש׳ 14.11, 09:00$/);
+});
+
+test("a collected flight links to a search for its own dates and the whole party", async () => {
+  answer(
+    trip({
+      source: "collected",
+      live_status: "empty",
+      exact_dates: false,
+      flight_out_date: "2026-11-08",
+      flight_return_date: "2026-11-15",
+      flights: [flight({ depart_date: "2026-11-08", return_date: "2026-11-15", booking_url: null })],
+    }),
+  );
+  renderApp(TRIP_URL + "&travelers=3&rooms=2");
+  await screen.findByRole("heading", { name: "פריז, צרפת" });
+
+  expect(within(flightCards()[0]).getByRole("link", { name: /Aviasales/ })).toHaveAttribute(
+    "href",
+    "https://www.aviasales.com/search/TLV0811PAR15113",
+  );
+  // The hotel is for the nights of the flight found, not the ones asked for.
+  const hotelLink = screen.getByRole("link", { name: /לחיפוש מלון בפריז/ });
+  expect(new URL(hotelLink.getAttribute("href")!).searchParams.get("q")).toBe(
+    "hotels in Paris, France from 2026-11-08 to 2026-11-15",
+  );
+  expect(screen.getByText(/המלונות לתאריכים 8.11.2026 – 15.11.2026/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: /לחיפוש טיסה/ })).not.toBeInTheDocument();
+});
+
+test("with no flights at all, it links to a flight and a hotel search for the requested dates", async () => {
+  answer(
+    trip({
+      source: null,
+      live_status: "empty",
+      exact_dates: false,
+      flight_out_date: null,
+      flight_return_date: null,
+      flights: [],
+      currency: "EUR",
+    }),
+  );
+  renderApp(TRIP_URL + "&travelers=2");
+
+  expect(await screen.findByRole("link", { name: /לחיפוש טיסה ב-Aviasales/ })).toHaveAttribute(
+    "href",
+    "https://www.aviasales.com/search/TLV0711PAR14112",
+  );
+  const hotelUrl = new URL(screen.getByRole("link", { name: /לחיפוש מלון/ }).getAttribute("href")!);
+  expect(hotelUrl.origin + hotelUrl.pathname).toBe("https://www.google.com/travel/search");
+  expect(hotelUrl.searchParams.get("q")).toBe(`hotels in Paris, France from ${DEPART} to ${RETURN}`);
+  expect(hotelUrl.searchParams.get("curr")).toBe("EUR");
 });
 
 test.each([
@@ -208,8 +281,8 @@ test("the arrows move the date grid a week, and a button brings it back", async 
   expect(tripDates).toEqual([`${DEPART} -> ${RETURN}`]); // moving the grid never changed the trip
 });
 
-// The form's default trip leaves today, so its grid already starts in the
-// past: the arrows must still move it - only not to earlier departures.
+// The grid of a trip that leaves today already starts in the past: the arrows must
+// still move it - only not to earlier departures.
 test("a trip leaving today can still move its date grid later", async () => {
   const { gridDates } = answer(trip(), dateGrid());
   const { user } = renderApp(TRIP_URL.replace(`depart_date=${DEPART}&return_date=${RETURN}`, "depart_date=2026-10-12&return_date=2026-10-19"));

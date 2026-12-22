@@ -28,3 +28,25 @@ export function destinationUrl(destinationId: number, search: TripSearch): strin
   }
   return `/destinations/${destinationId}?${params}`;
 }
+
+type FlightSearch = { origin: string; destination: string; depart: string; back: string; travelers: number };
+
+// Aviasales' own address for a round trip, as in the links it returns: TLV0711PAR14112 is
+// Tel Aviv to Paris, 7.11 to 14.11, 2 travelers (one digit, and our searches stop at 9).
+export function aviasalesUrl({ origin, destination, depart, back, travelers }: FlightSearch): string {
+  const dayMonth = (isoDate: string) => isoDate.slice(8, 10) + isoDate.slice(5, 7);
+  return `https://www.aviasales.com/search/${origin}${dayMonth(depart)}${destination}${dayMonth(back)}${travelers}`;
+}
+
+type HotelSearch = { city: string; country: string; checkIn: string; checkOut: string; currency: string };
+
+// Google Hotels has no documented link format. Dates written in the search text fill its date
+// fields, date parameters are ignored, and it always starts at 2 guests (checked 2026-12-22).
+export function googleHotelsUrl({ city, country, checkIn, checkOut, currency }: HotelSearch): string {
+  const params = new URLSearchParams({
+    q: `hotels in ${city}, ${country} from ${checkIn} to ${checkOut}`,
+    hl: "iw",
+    curr: currency,
+  });
+  return `https://www.google.com/travel/search?${params}`;
+}

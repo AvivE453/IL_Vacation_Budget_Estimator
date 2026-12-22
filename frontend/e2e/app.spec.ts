@@ -47,12 +47,12 @@ test("a destination's view falls back to collected data and its date grid picks 
   // The summary for the couple: 2 x $300 + 7 x $100 = $1300 = 5200 ILS.
   await expect(page.getByText("5,200 ₪", { exact: true })).toBeVisible();
   await expect(page.getByText("2,600 ₪ לאדם")).toBeVisible();
-  // The flight's own dates in the table (no times: the test data has none).
-  const flightRow = page.getByRole("row", { name: /Arkia/ });
-  await expect(flightRow.getByRole("cell", { name: "ש׳ 1.6", exact: true })).toBeVisible();
-  await expect(flightRow.getByRole("cell", { name: "ש׳ 8.6", exact: true })).toBeVisible();
+  // The flight's own dates on its card (no times: the test data has none).
+  const flightCard = page.getByRole("listitem").filter({ hasText: "Arkia" });
+  await expect(flightCard.getByText("ש׳ 1.6", { exact: true })).toBeVisible();
+  await expect(flightCard.getByText("ש׳ 8.6", { exact: true })).toBeVisible();
   // tests/e2e_data.py: seen two days before the run.
-  await expect(flightRow).toContainText("נראה לפני 2 ימים");
+  await expect(flightCard).toContainText("נראה לפני 2 ימים");
 
   await expect(page.getByText(/יש לנו מחירים ל-4 מתוך 49 צירופי תאריכים/)).toBeVisible();
   // The cheapest flight on file nearby: $210 = 840 ILS, out 3 days later and back a day early.
