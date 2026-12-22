@@ -54,7 +54,7 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `/` | `SearchPage`: the form, then the ranked results | `GET /origins`, `GET /destinations`, `POST /estimates` |
 | `/destinations/:destinationId?depart_date=…` | `DestinationPage`: one destination's flights, hotel and date grid | `GET /destinations/{id}/trip`, `GET /destinations/{id}/date-grid` |
 | `/history` | `HistoryPage`: this browser's last 20 searches | `GET /searches` |
-| `/data-quality` | `DataQualityPage`: coverage per destination, collection per day | `GET /data-quality` |
+| `/data-quality` | `DataQualityPage`: coverage per destination, collection per day. Linked from the README only: it's about the project, not for planning a trip | `GET /data-quality` |
 | anything else | `NotFoundPage` | — |
 
 Routing happens in the browser: a `Link` changes the URL without loading a new page, so the

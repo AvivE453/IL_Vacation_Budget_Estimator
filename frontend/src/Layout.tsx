@@ -27,7 +27,6 @@ export default function Layout() {
               חיפוש
             </NavLink>
             <NavLink to="/history">החיפושים שלי</NavLink>
-            <NavLink to="/data-quality">איכות הנתונים</NavLink>
           </nav>
         </div>
       </header>

@@ -1,5 +1,3 @@
-import { Link } from "react-router";
-
 import type { Schemas } from "../api/client";
 import {
   crowdedRoomNote,
@@ -74,8 +72,7 @@ export default function EstimateResults({ request, response, tier, onTierChange,
             {chosen.exact_dates_only
               ? "מוצגים רק יעדים עם טיסה בדיוק בתאריכים האלה."
               : "לאף יעד אין טיסה בדיוק בתאריכים האלה, ולכן מוצגים התאריכים הקרובים ביותר לכל יעד."}{" "}
-            מוצגים רק יעדים שיש להם גם מחיר טיסה וגם מחיר מלון. לתמונה המלאה של הנתונים החסרים:{" "}
-            <Link to="/data-quality">איכות הנתונים</Link>.
+            מוצגים רק יעדים שיש להם גם מחיר טיסה וגם מחיר מלון.
           </p>
           {roomNote && <p className="note">{roomNote}</p>}
           <div className="card-grid">
@@ -93,10 +90,7 @@ export default function EstimateResults({ request, response, tier, onTierChange,
           </div>
         </>
       ) : chosen.has_missing_data ? (
-        <p>
-          לאף יעד אין גם מחיר טיסה וגם מחיר מלון בתאריכים האלה. זה חוסר בנתונים, לא התקציב שלך. לפרטים:{" "}
-          <Link to="/data-quality">איכות הנתונים</Link>.
-        </p>
+        <p>לאף יעד אין גם מחיר טיסה וגם מחיר מלון בתאריכים האלה. זה חוסר בנתונים, לא התקציב שלך. נסו תאריכים אחרים.</p>
       ) : (
         <p>
           אין יעדים עם מחיר טיסה ומלון{budgetFiltered && " בתקציב שלך"} בתאריכים האלה. נסו תאריכים אחרים, תקציב גבוה
