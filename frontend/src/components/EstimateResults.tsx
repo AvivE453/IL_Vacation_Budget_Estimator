@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router";
 
 import type { Schemas } from "../api/client";
@@ -15,18 +14,17 @@ import {
   TIERS,
   travelers,
 } from "../format";
+import type { LastSearch } from "../lastSearch";
 import DestinationCard from "./DestinationCard";
 
-type Props = {
-  request: Schemas["EstimateRequest"];
-  response: Schemas["EstimateResponse"];
+type Props = LastSearch & {
+  onTierChange: (tier: HotelTier) => void;
   destinations: Schemas["Destination"][];
 };
 
-export default function EstimateResults({ request, response, destinations }: Props) {
+export default function EstimateResults({ request, response, tier, onTierChange, destinations }: Props) {
   // The response has all three tiers, so switching is instant - no new request.
   // Only the requested tier was saved to history.
-  const [tier, setTier] = useState<HotelTier>(request.hotel_tier ?? "average");
   const chosen = response.tiers[tier];
   const requestedNights = nightsBetween(request.depart_date, request.return_date);
   const { currency } = response;
@@ -64,7 +62,7 @@ export default function EstimateResults({ request, response, destinations }: Pro
 
       <div className="segmented" role="group" aria-label="רמת המלון">
         {TIERS.map((t) => (
-          <button key={t} type="button" aria-pressed={t === tier} onClick={() => setTier(t)}>
+          <button key={t} type="button" aria-pressed={t === tier} onClick={() => onTierChange(t)}>
             מלון {TIER_NAMES[t]}
           </button>
         ))}

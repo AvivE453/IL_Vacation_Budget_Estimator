@@ -5,6 +5,8 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import AgeTag, { FLIGHT_STALE_AFTER_DAYS, HOTEL_STALE_AFTER_DAYS } from "../components/AgeTag";
 import DateGrid from "../components/DateGrid";
+import PhotoCredit from "../components/PhotoCredit";
+import { destinationPhoto } from "../destinationPhotos";
 import {
   cityName,
   countryName,
@@ -94,6 +96,7 @@ export default function DestinationPage() {
   }
 
   const t = trip.data;
+  const photo = destinationPhoto(t.destination.iata_code);
   const hotel = t.hotel[tier];
   const flights = t.flights.filter(
     (f) => !directOnly || (f.outbound_stops === 0 && (f.return_stops === 0 || f.return_stops === null)),
@@ -106,7 +109,7 @@ export default function DestinationPage() {
 
   return (
     <>
-      <div className="hero">
+      <div className={photo ? "hero hero-destination" : "hero"}>
         <h1>
           {cityName(t.destination)}, {countryName(t.destination)}
         </h1>
@@ -117,6 +120,12 @@ export default function DestinationPage() {
           {travelers(query.travelers)} ב{rooms(query.rooms)}, יציאה מ-{query.origin_iata}
           {budget !== null && `, תקציב ${money(budget, query.currency)}`}
         </p>
+        {photo && (
+          <>
+            <img src={photo.url} alt="" />
+            <PhotoCredit {...photo} />
+          </>
+        )}
       </div>
 
       {trip.isPlaceholderData && <p className="updating">מחפשים מחירים עדכניים לתאריכים החדשים...</p>}

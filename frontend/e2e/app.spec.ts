@@ -81,3 +81,28 @@ test("a click anywhere on a result's card opens that destination", async ({ page
   await expect(page).toHaveURL(/\/destinations\/\d+\?depart_date=2030-06-01/);
   await expect(page.getByRole("heading", { name: "רומא, איטליה" })).toBeVisible();
 });
+
+test("a trip opens at its top, and Back returns to the same place in the results", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 }); // a phone: two cards are enough to scroll
+  await fillDatesAndBudget(page);
+  await page.getByRole("button", { name: "מצאו לי יעדים" }).click();
+  const link = page.getByRole("link", { name: "לפרטי הטיול: רומא" });
+  // The web font changes the page's height when it arrives: measure after it.
+  await page.evaluate(() => document.fonts.ready);
+  await link.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(500);
+
+  await link.click();
+  await expect(page.getByRole("heading", { name: "רומא, איטליה" })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.goBack();
+  await expect(page.getByRole("article")).toHaveCount(2);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+  // Now the trip is in the cache and shows at once, with no short "loading" page to scroll up.
+  await link.click();
+  await expect(page.getByRole("heading", { name: "רומא, איטליה" })).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

@@ -1,4 +1,5 @@
-import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ChangeEvent, type CSSProperties, type FormEvent, useRef, useState } from "react";
 
 import type { Schemas } from "../api/client";
 import {
@@ -12,7 +13,9 @@ import {
   TIER_NAMES,
   TIERS,
   todayIso,
+  travelers,
 } from "../format";
+import { FORM_KEY } from "../lastSearch";
 
 type Currency = "ILS" | "USD" | "EUR";
 type Mode = "all" | "destination";
@@ -69,12 +72,20 @@ type FormValues = {
   rooms: string;
 };
 
+type SavedForm = { mode: Mode; values: FormValues };
+
 // Two searches in one form: "where can I go?" ranks every destination for the
 // budget (and is saved to history); "a specific destination" opens that
 // destination's view with every flight option.
 export default function SearchForm({ origins, destinations, isSubmitting, onEstimate, onViewDestination }: Props) {
-  const [mode, setMode] = useState<Mode>("all");
+  // As last submitted, so coming back to the results shows the form that led to them.
+  const queryClient = useQueryClient();
+  const saved = queryClient.getQueryData<SavedForm>(FORM_KEY);
+  const [mode, setMode] = useState<Mode>(saved?.mode ?? "all");
   const [values, setValues] = useState<FormValues>(() => {
+    if (saved) {
+      return saved.values;
+    }
     const today = todayIso();
     return {
       origin_iata: origins[0].iata_code,
@@ -92,13 +103,15 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
 
   // The trip's length, remembered apart from the dates: a date input is empty
   // while being typed, and moving the departure should still keep the length.
-  const tripLength = useRef(7);
+  const tripLength = useRef(nightsBetween(values.depart_date, values.return_date));
   const tripNights = nightsBetween(values.depart_date, values.return_date);
   // Picked in Hebrew ("פריז, צרפת"), but typing the English name finds it too.
   const hebrewLabel = (d: Schemas["Destination"]) => `${cityName(d)}, ${countryName(d)}`;
   const englishLabel = (d: Schemas["Destination"]) => `${d.city_name}, ${d.country_name}`;
   const chosen = destinations.find((d) => [hebrewLabel(d), englishLabel(d)].includes(values.destination.trim()));
   const byHebrewName = [...destinations].sort((a, b) => cityName(a).localeCompare(cityName(b), "he"));
+
+  const sliderFilled = Math.min(100, (Number(values.budget_amount) / BUDGET_SLIDER[values.budget_currency]) * 100);
 
   // One handler for every input: each one's `name` is the field it updates.
   function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
@@ -120,6 +133,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    queryClient.setQueryData<SavedForm>(FORM_KEY, { mode, values });
     const request = {
       origin_iata: values.origin_iata,
       depart_date: values.depart_date,
@@ -180,17 +194,6 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
         )}
 
         <label className="field">
-          <span>יוצאים מ-</span>
-          <select name="origin_iata" value={values.origin_iata} onChange={handleChange} required>
-            {origins.map((origin) => (
-              <option key={origin.iata_code} value={origin.iata_code}>
-                {origin.airport_name} ({origin.iata_code})
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="field">
           <span>תאריך יציאה</span>
           <input
             type="date"
@@ -216,7 +219,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
           />
         </label>
 
-        <div className="field">
+        <div className="field field-double">
           <span>אורך הטיול</span>
           <div className="chips" role="group" aria-label="אורך הטיול">
             {TRIP_LENGTHS.map((length) => (
@@ -232,7 +235,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
           </div>
         </div>
 
-        <fieldset className="field field-wide">
+        <fieldset className="field field-half">
           <legend>מי נוסע?</legend>
           <div className="chips" role="group" aria-label="מי נוסע">
             {PARTIES.map((party) => (
@@ -246,7 +249,85 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
               </button>
             ))}
           </div>
+        </fieldset>
+
+        <fieldset className="field field-half">
+          <legend>תקציב לטיסה ומלון, לכל הנוסעים</legend>
+          <div className="budget-row">
+            <input
+              type="number"
+              name="budget_amount"
+              aria-label="תקציב"
+              min="1"
+              step="1"
+              value={values.budget_amount}
+              onChange={handleChange}
+              required
+            />
+            <div className="segmented" role="group" aria-label="מטבע">
+              {CURRENCIES.map((currency) => (
+                <button
+                  key={currency.code}
+                  type="button"
+                  aria-pressed={values.budget_currency === currency.code}
+                  onClick={() => update({ budget_currency: currency.code })}
+                >
+                  {currency.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <input
+            type="range"
+            aria-label="תקציב, סרגל"
+            style={{ "--filled": `${sliderFilled}%` } as CSSProperties}
+            min="0"
+            max={BUDGET_SLIDER[values.budget_currency]}
+            step="500"
+            value={values.budget_amount}
+            onChange={(event) => update({ budget_amount: event.target.value })}
+          />
+        </fieldset>
+
+        <fieldset className="field field-wide">
+          <legend>רמת המלון</legend>
+          <div className="segmented" role="group" aria-label="רמת המלון">
+            {TIERS.map((tier) => (
+              <button
+                key={tier}
+                type="button"
+                aria-pressed={values.hotel_tier === tier}
+                onClick={() => update({ hotel_tier: tier })}
+              >
+                {TIER_NAMES[tier]}
+                <small>{TIER_HINTS[tier]}</small>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+
+      <div className="form-footer">
+        {/* Opened when a value inside is rejected: the browser can't point at a hidden field. */}
+        <details className="more-options" onInvalidCapture={(event) => (event.currentTarget.open = true)}>
+          {/* The airport comes last: a number right after "TLV," would join its left-to-right run. */}
+          <summary>
+            אפשרויות נוספות
+            <small>
+              {travelers(Number(values.travelers) || 1)}, {roomsLabel(Number(values.rooms) || 1)}, <span>יציאה מ-{values.origin_iata}</span>
+            </small>
+          </summary>
           <div className="party-row">
+            <label className="field">
+              <span>יוצאים מ-</span>
+              <select name="origin_iata" value={values.origin_iata} onChange={handleChange} required>
+                {origins.map((origin) => (
+                  <option key={origin.iata_code} value={origin.iata_code}>
+                    {origin.airport_name} ({origin.iata_code})
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="field">
               <span>נוסעים</span>
               <input
@@ -277,64 +358,8 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
               כל נוסע צריך כרטיס טיסה; {roomsLabel(Number(values.rooms) || 1)} במלון.
             </span>
           </div>
-        </fieldset>
+        </details>
 
-        <fieldset className="field field-wide">
-          <legend>תקציב לטיול: טיסה ומלון, לכל הנוסעים</legend>
-          <div className="budget-row">
-            <input
-              type="number"
-              name="budget_amount"
-              aria-label="תקציב"
-              min="1"
-              step="1"
-              value={values.budget_amount}
-              onChange={handleChange}
-              required
-            />
-            <div className="segmented" role="group" aria-label="מטבע">
-              {CURRENCIES.map((currency) => (
-                <button
-                  key={currency.code}
-                  type="button"
-                  aria-pressed={values.budget_currency === currency.code}
-                  onClick={() => update({ budget_currency: currency.code })}
-                >
-                  {currency.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <input
-            type="range"
-            aria-label="תקציב, סרגל"
-            min="0"
-            max={BUDGET_SLIDER[values.budget_currency]}
-            step="500"
-            value={values.budget_amount}
-            onChange={(event) => update({ budget_amount: event.target.value })}
-          />
-        </fieldset>
-
-        <fieldset className="field field-wide">
-          <legend>רמת המלון</legend>
-          <div className="segmented" role="group" aria-label="רמת המלון">
-            {TIERS.map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                aria-pressed={values.hotel_tier === tier}
-                onClick={() => update({ hotel_tier: tier })}
-              >
-                {TIER_NAMES[tier]}
-                <small>{TIER_HINTS[tier]}</small>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      </div>
-
-      <div className="form-actions">
         <button type="submit" className="btn btn-go" disabled={isSubmitting}>
           {isSubmitting ? "מחפשים..." : mode === "all" ? "מצאו לי יעדים" : "הראו את היעד"}
         </button>

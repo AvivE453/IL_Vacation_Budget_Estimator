@@ -72,10 +72,10 @@ export default function DateGrid({ destinationId, query, tier, onPick }: Props) 
   const cheapest = Math.min(...prices);
   const priciest = Math.max(...prices);
 
-  // 120 (green) for the cheapest down to 0 (red) for the priciest.
+  // 120 (green) for the cheapest down to 30 (orange) for the priciest.
   function color(price: number): string {
     const share = priciest === cheapest ? 0 : (price - cheapest) / (priciest - cheapest);
-    return `hsl(${Math.round(120 * (1 - share))}, 65%, 82%)`;
+    return `hsl(${Math.round(120 - 90 * share)}, 65%, 82%)`;
   }
 
   // A move is allowed while the grid still holds a trip - its latest return

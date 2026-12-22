@@ -1,29 +1,37 @@
-/* Blue, light blue, green and white. Layout uses logical properties
-   (inline-start/end), so it reads right to left with <html dir="rtl">. */
+/* Navy on warm sand, for text and for what to press; green for money saved. The photos bring the
+   color. Layout uses logical properties (inline-start/end), so it reads right to left with
+   <html dir="rtl">. */
 :root {
   --blue: #1e5aa8;
   --blue-dark: #12396e;
-  --sky: #38bdf8;
-  --sky-light: #e0f4ff;
-  --green: #16a34a;
-  /* Green text and white-on-green need this one: --green is 3.3:1 on white, under WCAG AA's 4.5. */
+  --sand: #f6efe5;
+  --sand-dark: #dccdb8;
   --green-dark: #15803d;
   --green-light: #dcfce7;
   --white: #ffffff;
-  --bg: #f3f9fd;
+  --bg: #fcf9f4;
   --text: #10233d;
   --muted: #5b6b80;
-  --border: #d6e4f0;
-  --coral: #c8432b;
-  --coral-dark: #a83420;
-  --danger: #c2410c;
-  --danger-light: #fff1e6;
+  --border: #e9dfd1;
+  /* What to press or is chosen. */
+  --accent: var(--blue-dark);
+  --accent-hover: var(--blue);
+  --accent-light: #e8eef7;
+  --danger: #a84606;
+  --danger-light: #fff1e0;
   --radius: 14px;
-  --shadow: 0 6px 24px rgba(18, 57, 110, 0.08);
+  /* How far the search page's photo goes down behind the form: to just under the dates. */
+  --behind-form: 12.5rem;
+  --shadow: 0 6px 24px rgba(74, 52, 24, 0.08);
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* What the browser scrolls to (a focused or rejected field) stops below the sticky header. */
+html {
+  scroll-padding-top: 5rem;
 }
 
 body {
@@ -32,6 +40,8 @@ body {
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;
+  /* 100vw includes the scrollbar, so the full-width photo is slightly wider than the page. */
+  overflow-x: clip;
 }
 
 main {
@@ -51,9 +61,17 @@ h3 {
   line-height: 1.2;
 }
 
+/* A page that opens with a card, not a photo, keeps its distance from the header. */
+main > .card:first-child {
+  margin-block-start: 1.5rem;
+}
+
 /* --- header ---------------------------------------------------------------- */
 
 .site-header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
   background: var(--white);
   border-bottom: 1px solid var(--border);
 }
@@ -77,7 +95,7 @@ h3 {
 }
 
 .brand span {
-  color: var(--green);
+  color: var(--blue);
 }
 
 nav {
@@ -94,13 +112,13 @@ nav a {
 }
 
 nav a:hover {
-  background: var(--sky-light);
+  background: var(--sand);
   color: var(--blue);
 }
 
 /* React Router marks the current page's menu link with class="active". */
 nav a.active {
-  background: var(--blue);
+  background: var(--blue-dark);
   color: var(--white);
 }
 
@@ -110,8 +128,7 @@ nav a.active {
   margin: 1.5rem 0;
   padding: 2.75rem 2rem;
   border-radius: calc(var(--radius) * 1.5);
-  /* Darker than --sky and --green, so the white text stays readable (4.5:1) across the whole gradient. */
-  background: linear-gradient(120deg, var(--blue) 0%, #0369a1 65%, var(--green-dark) 130%);
+  background: linear-gradient(120deg, var(--blue-dark), var(--blue));
   color: var(--white);
   box-shadow: var(--shadow);
 }
@@ -127,6 +144,72 @@ nav a.active {
   margin: 0;
   font-size: 1.15rem;
   opacity: 0.95;
+}
+
+/* The search page's photo runs edge to edge, and the form climbs onto it. */
+.hero-home {
+  position: relative;
+  isolation: isolate;
+  margin: 0 calc(50% - 50vw);
+  padding: clamp(3rem, 9vw, 6.5rem) max(1.5rem, calc(50vw - 540px + 1rem)) calc(var(--behind-form) + clamp(2rem, 6vw, 5rem));
+  border-radius: 0;
+}
+
+.hero-home img {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The top of the photo: the form covers the bottom. */
+  object-position: 50% 0;
+}
+
+/* Darkens the photo under the text, which starts on the right. */
+.hero-home::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(to left, rgba(4, 44, 66, 0.5), rgba(4, 44, 66, 0.62) 60%, transparent 88%);
+}
+
+/* Narrower, the text reaches the glittering water and sand on the left. */
+@media (max-width: 1300px) {
+  .hero-home::before {
+    background: rgba(4, 44, 66, 0.62);
+  }
+}
+
+/* At the top: the form covers the bottom. */
+.hero-home .photo-credit {
+  inset-block: 0 auto;
+}
+
+.hero-home ~ form.card {
+  position: relative;
+  margin-block-start: calc(-1 * var(--behind-form));
+}
+
+/* Half text, half photo: the photos are 720px wide, too small for the full width. */
+.hero-destination {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 300px;
+  padding-inline-end: calc(50% + 2rem);
+  overflow: hidden;
+}
+
+.hero-destination img {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 50%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* --- cards and buttons --------------------------------------------------------- */
@@ -167,13 +250,14 @@ nav a.active {
 }
 
 .btn-go {
-  background: var(--green-dark);
+  background: var(--accent);
+  color: var(--white);
   font-size: 1.1rem;
   padding: 0.85rem 2.2rem;
 }
 
 .btn-go:hover {
-  background: #166534;
+  background: var(--accent-hover);
   transform: translateY(-1px);
 }
 
@@ -199,12 +283,12 @@ nav a.active {
 }
 
 .segmented button:hover {
-  border-color: var(--sky);
+  border-color: var(--sand-dark);
 }
 
 .segmented button[aria-pressed="true"] {
-  border-color: var(--blue);
-  background: var(--sky-light);
+  border-color: var(--accent);
+  background: var(--accent-light);
   color: var(--blue-dark);
   font-weight: 600;
 }
@@ -225,10 +309,10 @@ nav a.active {
 
 .mode-tabs button {
   flex: 1;
-  padding: 1rem;
+  padding: 0.55rem 1rem;
   border: none;
   border-radius: var(--radius);
-  background: var(--sky-light);
+  background: var(--sand);
   color: var(--blue-dark);
   font: inherit;
   font-size: 1.05rem;
@@ -244,18 +328,19 @@ nav a.active {
 }
 
 .mode-tabs button[aria-pressed="true"] {
-  background: var(--blue);
+  background: var(--blue-dark);
   color: var(--white);
 }
 
 .mode-tabs button[aria-pressed="true"] small {
-  color: var(--sky-light);
+  color: var(--sand);
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.1rem 1.25rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem 1.25rem;
 }
 
 .field {
@@ -266,6 +351,11 @@ nav a.active {
 
 .field-wide {
   grid-column: 1 / -1;
+}
+
+.field-half,
+.field-double {
+  grid-column: span 2;
 }
 
 .field > span,
@@ -294,8 +384,8 @@ fieldset.field {
 .field input:focus,
 .field select:focus {
   outline: none;
-  border-color: var(--sky);
-  box-shadow: 0 0 0 4px var(--sky-light);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-light);
 }
 
 .hint {
@@ -311,7 +401,7 @@ fieldset.field {
 
 .chips button {
   padding: 0.3rem 0.8rem;
-  border: 1px solid var(--sky);
+  border: 1px solid var(--sand-dark);
   border-radius: 999px;
   background: var(--white);
   color: var(--blue);
@@ -322,48 +412,103 @@ fieldset.field {
 
 .chips button:hover,
 .chips button[aria-pressed="true"] {
-  background: var(--blue);
+  background: var(--blue-dark);
   color: var(--white);
 }
 
 .nights-badge {
   display: inline-block;
-  padding: 0.15rem 0.7rem;
+  padding: 0 0.6rem;
   border-radius: 999px;
-  background: var(--green-light);
-  color: var(--green-dark);
+  background: var(--sand);
+  color: var(--blue-dark);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
-/* The amount and the currencies share a row, and wrap onto two on a phone. */
 .budget-row {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem;
-  align-items: center;
 }
 
 .budget-row input[type="number"] {
-  flex: 1 1 160px;
+  flex: 1 1 6rem;
+  min-width: 0;
 }
 
 .budget-row .segmented {
-  flex: 1 1 280px;
+  flex: 2 1 12rem;
+  flex-wrap: nowrap;
+}
+
+.budget-row .segmented button {
+  min-width: 0;
+  padding-inline: 0.4rem;
 }
 
 .field input[type="range"] {
+  appearance: none;
+  height: 6px;
+  margin-block: 0.6rem;
   padding: 0;
   border: none;
-  box-shadow: none;
-  accent-color: var(--green);
+  /* Drawn by hand, for the sand-colored track: with accent-color, Chrome picks the track's color itself. */
+  background: linear-gradient(to left, var(--accent) var(--filled), var(--border) var(--filled));
 }
 
-.form-actions {
-  margin-top: 1.5rem;
-  display: flex;
-  justify-content: flex-start;
+.field input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(18, 57, 110, 0.4);
+  cursor: pointer;
 }
+
+.field input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 1px 4px rgba(18, 57, 110, 0.4);
+  cursor: pointer;
+}
+
+/* The options and the search button share a row; opened, the options take their own. */
+.form-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.more-options[open] {
+  flex-basis: 100%;
+}
+
+.more-options summary {
+  width: fit-content;
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.more-options summary small span {
+  white-space: nowrap;
+}
+
+.more-options summary small {
+  margin-inline-start: 0.6rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
 
 /* --- messages and tags ----------------------------------------------------------- */
 
@@ -437,22 +582,22 @@ td {
 }
 
 th {
-  background: var(--blue);
+  background: var(--blue-dark);
   color: var(--white);
   font-weight: 600;
 }
 
 tbody tr:nth-child(even) {
-  background: #f7fbfe;
+  background: #fdfbf8;
 }
 
 tbody tr:hover {
-  background: var(--sky-light);
+  background: var(--sand);
 }
 
 .total {
   font-weight: 700;
-  color: var(--green-dark);
+  color: var(--blue-dark);
   font-size: 1.05rem;
 }
 
@@ -468,7 +613,7 @@ tbody tr:hover {
 .trip-summary .big {
   font-size: 2.25rem;
   font-weight: 800;
-  color: var(--green);
+  color: var(--blue-dark);
 }
 
 .date-grid th,
@@ -499,7 +644,7 @@ tbody tr:hover {
 }
 
 .date-grid td.impossible {
-  background: #eef2f6;
+  background: #f1ebe2;
 }
 
 /* The tables' zebra and hover colors would hide the price colors. */
@@ -511,15 +656,57 @@ tbody tr:hover {
 /* --- phones ---------------------------------------------------------------------- */
 
 @media (max-width: 600px) {
+  :root {
+    --behind-form: 11rem;
+  }
+
+  /* The name scrolls away and only the menu's row stays, to leave room for the page. */
+  .site-header {
+    top: -3.25rem;
+  }
+
   .hero {
     padding: 2rem 1.25rem;
   }
 
-  .mode-tabs {
-    flex-direction: column;
+  .hero-home {
+    padding-block: 3.5rem calc(var(--behind-form) + 2rem);
   }
 
-  .form-actions .btn-go {
+  .hero-destination {
+    padding-block-start: calc(200px + 1.25rem);
+  }
+
+  .hero-destination img {
+    inset-block: 0 auto;
+    width: 100%;
+    height: 200px;
+  }
+
+  .hero-destination .photo-credit {
+    inset-block: 0 auto;
+  }
+
+  .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.75rem;
+  }
+
+  .field input[type="date"] {
+    padding-inline: 0.5rem;
+  }
+
+  .mode-tabs button small {
+    display: none;
+  }
+
+  .budget-row .segmented button {
+    padding-inline: 0.2rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .form-footer .btn-go {
     width: 100%;
   }
 }
@@ -534,6 +721,10 @@ tbody tr:hover {
 
 .party-row .field {
   width: 7rem;
+}
+
+.party-row .field:has(select) {
+  width: 16rem;
 }
 
 /* The arrows sit inside the first and last date headers and move the grid a week. */
@@ -616,14 +807,14 @@ tbody tr:hover {
 
 .destination-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 12px 32px rgba(18, 57, 110, 0.16);
+  box-shadow: 0 12px 32px rgba(74, 52, 24, 0.18);
 }
 
 /* The gradient shows for a destination without a photo. */
 .card-photo {
   position: relative;
   aspect-ratio: 3 / 2;
-  background: linear-gradient(135deg, var(--blue), var(--sky));
+  background: linear-gradient(135deg, var(--blue-dark), var(--blue));
 }
 
 /* Absolute, so a tall photo is cropped instead of stretching the frame. */
@@ -641,14 +832,14 @@ tbody tr:hover {
   inset-inline-start: 0.75rem;
   padding: 0.25rem 0.75rem;
   border-radius: 999px;
-  background: var(--coral);
+  background: var(--accent);
   color: var(--white);
   font-size: 0.9rem;
   font-weight: 600;
 }
 
 /* z-index: above the card's own link, which covers the whole card. */
-.card-credit {
+.photo-credit {
   position: absolute;
   z-index: 2;
   inset-block-end: 0;
@@ -721,7 +912,7 @@ tbody tr:hover {
   padding: 0.35rem 0.6rem;
   border-radius: 10px;
   background: var(--green-light);
-  color: #166534;
+  color: var(--green-dark);
   font-size: 0.82rem;
   text-align: center;
 }
@@ -733,11 +924,12 @@ tbody tr:hover {
 }
 
 .card-link {
-  background: var(--coral);
+  background: var(--accent);
+  color: var(--white);
 }
 
 .card-link:hover {
-  background: var(--coral-dark);
+  background: var(--accent-hover);
 }
 
 /* Stretches the link over the card, so a click anywhere on it opens the trip. */

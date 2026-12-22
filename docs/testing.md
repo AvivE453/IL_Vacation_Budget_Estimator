@@ -165,8 +165,9 @@ doesn't ship for Ubuntu 20.04 (the dev machine).
 The fixed data: ILS at 0.25 USD, Barcelona ($300 a seat, $100 a night) and Rome ($250, $120), and
 three more Barcelona flights on nearby dates for the date grid. Prices are seen two days before
 the run, since a price is always seen in the past. [e2e/app.spec.ts](../frontend/e2e/app.spec.ts)
-has four tests, with the expected totals worked out in comments: a search ranked, saved and
-found in the history; a click on a result's photo opening its trip; a destination's view on collected data, its age tag, and a date picked
+has five tests, with the expected totals worked out in comments: a search ranked, saved and
+found in the history; a click on a result's photo opening its trip; Back
+returning to the same place in the results; a destination's view on collected data, its age tag, and a date picked
 from its grid; the data-quality page with a destination that has no data.
 
 The Python files live in `tests/` because they import the project's Python code (the factories,

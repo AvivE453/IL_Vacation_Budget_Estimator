@@ -140,6 +140,27 @@ test("the party buttons and a typed number of travelers set the rooms", async ()
   expect(sent[0]).toMatchObject({ travelers: 6, rooms: 2 });
 });
 
+test("the travelers, rooms and airport are summed up while their fields are closed", async () => {
+  const { user } = renderApp("/");
+  const options = (await screen.findByText("אפשרויות נוספות")).closest("details")!;
+  expect(options).not.toHaveAttribute("open");
+  expect(options.querySelector("summary")).toHaveTextContent("2 נוסעים, חדר אחד, יציאה מ-TLV");
+
+  await user.click(screen.getByRole("button", { name: "שני זוגות" }));
+  expect(options.querySelector("summary")).toHaveTextContent("4 נוסעים, 2 חדרים, יציאה מ-TLV");
+});
+
+test("a rejected value in the closed options opens them, so the user can see what's wrong", async () => {
+  const sent = answerEstimate(estimateResponse());
+  const { user } = renderApp("/");
+  await fillDatesAndBudget(user);
+  await user.clear(screen.getByLabelText("חדרים"));
+  await search(user);
+
+  expect(screen.getByLabelText("חדרים").closest("details")).toHaveAttribute("open");
+  expect(sent).toEqual([]);
+});
+
 test("more people than a room for two says the hotel price may be low", async () => {
   answerEstimate(estimateResponse());
   const { user } = renderApp("/");
@@ -205,6 +226,49 @@ test("a new search starts on its own hotel tier, not the one picked for the last
     expect(screen.getByRole("link", { name: "לדירוג השמור של החיפוש" })).toHaveAttribute("href", "/history/42"),
   );
   expect(screen.getByRole("button", { name: "מלון ממוצע", pressed: true })).toBeVisible();
+});
+
+test("coming back from a destination finds the form, the results and the chosen tier, with no new request", async () => {
+  const sent = answerEstimate(estimateResponse());
+  server.use(
+    http.get("/api/v1/destinations/:id/trip", () => HttpResponse.json(trip())),
+    http.get("/api/v1/destinations/:id/date-grid", () => HttpResponse.json(dateGrid())),
+  );
+  const { user } = renderApp("/");
+  await fillDatesAndBudget(user);
+  await search(user);
+  await screen.findByRole("article");
+  await user.click(screen.getByRole("button", { name: "מלון חסכוני" }));
+
+  await user.click(await screen.findByRole("link", { name: "לפרטי הטיול: פריז" }));
+  await screen.findByRole("heading", { name: "פריז, צרפת" });
+  await user.click(screen.getByRole("link", { name: "חיפוש" }));
+
+  expect(await screen.findByRole("article")).toHaveTextContent("מלון חסכוני");
+  expect(screen.getByRole("button", { name: "מלון חסכוני", pressed: true })).toBeVisible();
+  expect(departInput()).toHaveValue(DEPART);
+  expect(returnInput()).toHaveValue(RETURN);
+  expect(budgetInput()).toHaveValue(8000);
+  expect(sent).toHaveLength(1);
+
+  // The restored form still keeps the trip's length: 7 nights.
+  await user.clear(departInput());
+  await user.type(departInput(), "2026-12-01");
+  expect(returnInput()).toHaveValue("2026-12-08");
+});
+
+test("after a failed search the last results are gone, not shown as its answer", async () => {
+  answerEstimate(estimateResponse());
+  const { user } = renderApp("/");
+  await fillDatesAndBudget(user);
+  await search(user);
+  await screen.findByRole("article");
+
+  server.use(http.post("/api/v1/estimates", () => HttpResponse.json({}, { status: 503 })));
+  await search(user);
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
 });
 
 test("when no destination has the exact dates, the nearest ones are shown and said to be", async () => {

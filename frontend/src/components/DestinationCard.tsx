@@ -16,6 +16,7 @@ import {
 } from "../format";
 import { destinationUrl, type TripSearch } from "../links";
 import { FLIGHT_STALE_AFTER_DAYS, HOTEL_STALE_AFTER_DAYS } from "./AgeTag";
+import PhotoCredit from "./PhotoCredit";
 
 type Props = {
   estimate: Schemas["DestinationEstimate"];
@@ -42,11 +43,7 @@ export default function DestinationCard({ estimate, destination, search, currenc
       <div className="card-photo">
         {photo && <img src={photo.url} alt="" loading="lazy" />}
         {isCheapest && <span className="card-badge">הכי זול</span>}
-        {photo && (
-          <a className="card-credit" href={photo.source} target="_blank" rel="noopener noreferrer">
-            צילום: <bdi>{photo.author}</bdi>, <bdi>{photo.license}</bdi>
-          </a>
-        )}
+        {photo && <PhotoCredit {...photo} />}
       </div>
 
       <div className="card-body">

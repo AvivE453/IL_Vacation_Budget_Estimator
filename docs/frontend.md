@@ -43,6 +43,7 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `src/queryClient.ts` | The query cache and its retry rule |
 | `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names) and the destination view's URL |
 | `src/photos/`, `src/destinationPhotos.ts` | The destinations' photos, named by airport code, and each one's credit |
+| `src/assets/home.webp` | The search page's header photo; its credit is in `SearchPage.tsx` |
 | `src/styles.css` | All the styling |
 | `src/test/`, `*.test.tsx`, `e2e/` | Component tests (Vitest) and end-to-end tests (Playwright) |
 
@@ -95,7 +96,8 @@ retries.
   late is stored under its own key instead of overwriting the current one.
   Keys: `origins`, `destinations`, `searches`, `searches/{id}`, `trip`, `date-grid`, `data-quality`.
 - **Estimates are a mutation**: they run on submit and save a search. On success,
-  `invalidateQueries(["searches"])` marks the history (and every saved search) stale.
+  the answer goes into the cache as the last search, and `invalidateQueries(["searches"])` marks the
+  history (and every saved search) stale.
   Mutations never retry, so a failed `POST` can't save the same search twice.
 - **Retries** ([queryClient.ts](../frontend/src/queryClient.ts)): queries retry up to three
   times (1, 2, 4 s apart), except on a status under 500 - a 404 or 422 fails the same way again.
@@ -110,15 +112,17 @@ retries.
 |---|---|---|
 | Server data | The query cache | Shared by every component that asks, kept across navigation |
 | The destination view's search (dates, origin, currency, party, tier, budget) | The URL (`useSearchParams`) | A refresh, the Back button and a shared link all show the same trip |
-| Form inputs, search mode | `useState` in `SearchForm` | Local to the form until submit |
+| Form inputs, search mode | `useState` in `SearchForm` | Local to the form until submit, which also puts them in the cache |
 | The trip length while dates are typed | `useRef` in `SearchForm` | Remembered between renders, never shown |
-| The tier shown in the results | `useState` in `EstimateResults` | The response holds all three tiers, so switching needs no request |
+| The last search: the form as submitted, the results, the tier shown | The query cache (`last-search`, [lastSearch.ts](../frontend/src/lastSearch.ts)) | Opening a destination unmounts the search page; Back finds it all there, with no new request. A page refresh clears it |
 | "Direct flights only", the date grid's offset | `useState` | How the view is shown, not part of the trip |
 
 Values read from the URL come from outside the app and are checked: an unknown `tier` falls back
 to `average` (the API never sees the tier, so nothing else would). A component given a `key` is
-rebuilt when the key changes: `EstimateResults` gets the search id (a new search starts on the
-tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-centers the grid).
+rebuilt when the key changes: `DateGrid` gets the trip's dates (a picked cell re-centers the grid).
+
+`Layout` scrolls to the top when a link opens another page. Back and Forward are left to the browser,
+which returns to where the page was scrolled: the results are in the cache, so they're there to scroll to.
 
 ## The search page
 
@@ -130,6 +134,9 @@ tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-center
   departure keeps the trip's length. Party buttons set travelers and rooms together; typing a
   traveler count sets rooms to one per four people. The budget's number field and slider share
   one value. Switching the currency doesn't convert the amount.
+- **"More options"** (a `<details>`) holds the airport and the exact travelers and rooms, summed up in
+  its title while closed. A value rejected inside it opens it (`onInvalidCapture`): the browser can't
+  point at a hidden field, and the search button would seem to do nothing.
 - **[EstimateResults](../frontend/src/components/EstimateResults.tsx)** shows the request that
   was sent (`estimate.variables`), not the form's current values. Each destination is a card
   that links to the destination view with the same search. It tells apart the three empty cases the API reports:
@@ -148,13 +155,14 @@ tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-center
 
 ## The destination view
 
-- **[DestinationPage](../frontend/src/pages/DestinationPage.tsx)**: a summary (the cheapest
+- **[DestinationPage](../frontend/src/pages/DestinationPage.tsx)**: a header with
+  the city's photo beside the text (above it on a phone), a summary (the cheapest
   flight for the whole party plus the hotel for the chosen tier), what the live search did
   (`live_status`: `found`, `empty`, `failed` or `off`), the tier buttons, and every flight option,
   with a "direct flights only" filter. The summary always uses the cheapest flight, filter or not.
 - **[DateGrid](../frontend/src/components/DateGrid.tsx)**: departure dates down the side, return
   dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, colored
-  green (cheapest) to red (priciest) by the flight price, not the total, which would rank the
+  green (cheapest) to orange (priciest) by the flight price, not the total, which would rank the
   shortest trips first. An empty cell is missing data; past departures are unavailable. The
   arrows move the grid a week while it still holds a possible trip; picking a cell makes it the
   search.
@@ -183,14 +191,20 @@ tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-center
 ## Styling and accessibility
 
 - One stylesheet, [styles.css](../frontend/src/styles.css), with the colors as variables on
-  `:root`. The search form's grid fits as many 220px columns as there's room for; wide tables
-  scroll sideways on a narrow screen; one media query adjusts the hero and buttons on phones.
+  `:root`: navy on warm sand, for text and (as `--accent`) for what to press or is chosen; green only
+  for money saved and fresh prices, burnt orange for errors. The photos bring the rest of the color.
+  The search form is a grid of four columns, two on a phone; wide tables scroll sideways on a
+  narrow screen; one media query adjusts the headers, form and buttons on phones.
+- **The header is sticky**: it stays at the top while the page scrolls; on a phone only the menu's
+  row stays. `scroll-padding-top` keeps a field the browser scrolls to from hiding under it.
 - **A chosen button is styled by `[aria-pressed="true"]`**, the same attribute that tells a
   screen reader it's pressed, so the two can't disagree. Button groups have `role="group"` and a
   name, every input a label, and every date-grid cell an `aria-label` with its dates and prices
   (color is never the only signal).
-- **Text contrast meets WCAG AA (4.5:1)**: green text and the search button use `--green-dark`
-  (`--green` is 3.3:1 on white), and the hero's gradient is dark enough for white text across it.
+- **Text contrast meets WCAG AA (4.5:1)**, the search button's white on `--accent` included
+  (11:1).
+  On the search page's photo a dark layer does that for the white text; check the contrast again
+  after changing the photo, on narrow screens too.
 - A failed search's message has `role="alert"`, so a screen reader announces it.
 - The component tests find elements by role and name, the way a screen reader does, so a missing
   label breaks a test.

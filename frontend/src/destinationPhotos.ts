@@ -4,7 +4,7 @@ import credits from "./photos/credits.json";
 // Vite gives each file a hashed name, so browsers can cache it for a year.
 const FILES = import.meta.glob<string>("./photos/*.webp", { eager: true, query: "?url", import: "default" });
 
-type Credit = { author: string; license: string; source: string };
+export type Credit = { author: string; license: string; source: string };
 
 // The licenses require naming the photographer, the license and the source next
 // to the photo. All are from Wikimedia Commons, resized, the widest ones cropped.

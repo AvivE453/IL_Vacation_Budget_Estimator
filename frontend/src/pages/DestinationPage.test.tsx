@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Schemas } from "../api/client";
-import { dateGrid, DEPART, flight, gridCell, RETURN, TODAY, trip } from "../test/fixtures";
+import { dateGrid, DEPART, destination, flight, gridCell, RETURN, TODAY, trip } from "../test/fixtures";
 import { renderApp } from "../test/renderApp";
 import { server } from "../test/server";
 import { bodyRows, cellTexts } from "../test/tables";
@@ -181,7 +181,7 @@ test("the date grid shows missing pairs as empty, and a picked cell becomes the 
   expect(requested.closest("td")).toHaveClass("requested");
   // Colored by flight price: green is the cheapest flight, not the shortest trip.
   expect(cheapest.closest("td")).toHaveStyle({ background: "hsl(120, 65%, 82%)" });
-  expect(requested.closest("td")).toHaveStyle({ background: "hsl(0, 65%, 82%)" }); // red: the priciest
+  expect(requested.closest("td")).toHaveStyle({ background: "hsl(30, 65%, 82%)" }); // orange: the priciest
   expect(cheapest).toHaveAttribute("title", "7 לילות: 6,900 ₪ עם מלון ממוצע");
 
   await user.click(cheapest);
@@ -244,4 +244,18 @@ test("a link with no dates is not found, without asking the API", () => {
   renderApp("/destinations/7");
 
   expect(screen.getByRole("heading", { name: "היעד לא נמצא" })).toBeVisible();
+});
+
+test("the header shows the city's photo with its credit", async () => {
+  server.use(
+    http.get("/api/v1/destinations/:id/trip", () =>
+      HttpResponse.json(trip({ destination: destination({ iata_code: "KRK" }) })),
+    ),
+    http.get("/api/v1/destinations/:id/date-grid", () => HttpResponse.json(dateGrid())),
+  );
+  renderApp(`/destinations/7?depart_date=${DEPART}&return_date=${RETURN}`);
+
+  const header = (await screen.findByRole("heading", { level: 1 })).parentElement!;
+  expect(header.querySelector("img")).toHaveAttribute("src", expect.stringContaining("KRK"));
+  expect(within(header).getByRole("link", { name: /צילום: FotoCavallo/ })).toBeVisible();
 });
