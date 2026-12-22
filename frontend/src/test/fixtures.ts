@@ -77,7 +77,6 @@ export function flight(overrides: Partial<Schemas["FlightOption"]> = {}): Schema
     return_minutes: 255,
     price_amount: 1460,
     price_seen_on: "2026-10-06",
-    booking_url: "https://www.aviasales.com/search/TLV0711PAR14111",
     ...overrides,
   };
 }
@@ -119,7 +118,7 @@ export function dateGrid(cells: Schemas["DateGridCell"][] = []): Schemas["DateGr
   return { currency: "ILS", days: 3, cells };
 }
 
-export function savedSearch(overrides: Partial<Schemas["SavedSearch"]> = {}): Schemas["SavedSearch"] {
+export function recentSearch(overrides: Partial<Schemas["RecentSearch"]> = {}): Schemas["RecentSearch"] {
   return {
     search_id: 41,
     origin_iata: "TLV",
@@ -131,19 +130,10 @@ export function savedSearch(overrides: Partial<Schemas["SavedSearch"]> = {}): Sc
     travelers: 2,
     rooms: 1,
     created_at: "2026-10-12T13:55:12Z",
-    exact_dates_only: true,
     currency: "ILS",
-    results: [
-      {
-        cost_rank: 1,
-        destination_id: 7,
-        city_name: "Paris",
-        city_name_he: "פריז",
-        airline_code: "AF",
-        airline_name: "Air France",
-        estimated_total_amount: 3500,
-      },
-    ],
+    destination: null,
+    result_count: 30,
+    cheapest: { city_name: "Paris", city_name_he: "פריז", iata_code: "CDG", estimated_total_amount: 3500 },
     ...overrides,
   };
 }

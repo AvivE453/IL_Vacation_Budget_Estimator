@@ -18,15 +18,13 @@ from etl.collectors.flights_collector import PRICES_URL, RESULTS_PER_CALL, price
 from etl.common.config import LIVE_FLIGHT_SEARCH, TRAVELPAYOUTS_MARKER, TRAVELPAYOUTS_TOKEN
 
 LIVE_TIMEOUT_SECONDS = 5
-# The API returns each option's search link as a path on this site.
-AVIASALES_URL = "https://www.aviasales.com"
 
 logger = logging.getLogger(__name__)
 
 
 # The options for exactly these dates, cheapest first, or None if the call
 # failed (or live search is switched off). An empty list means the API
-# answered but had nothing cached.
+# answered but had nothing cached that hasn't left yet.
 def fetch_live_flight_options(origin_iata, destination_iata, depart_date, return_date):
     if not LIVE_FLIGHT_SEARCH:
         return None
@@ -50,7 +48,13 @@ def fetch_live_flight_options(origin_iata, destination_iata, depart_date, return
         response.raise_for_status()
         # Parsed inside the try: one malformed result means the answer can't
         # be trusted, which is a fallback, not a 500.
-        options = [_parse(r) for r in response.json()["data"]]
+        now = datetime.datetime.now(datetime.UTC)
+        options = [
+            _parse(r)
+            for r in response.json()["data"]
+            # Cached for days, so today's answer includes flights that already left.
+            if datetime.datetime.fromisoformat(r["departure_at"]) > now
+        ]
     except (requests.RequestException, ValueError, KeyError, TypeError) as e:
         logger.warning("live flight search %s->%s failed: %s", origin_iata, destination_iata, e)
         return None
@@ -67,7 +71,6 @@ def _parse(result):
         raise ValueError(f"non-positive price {price}")
     departure_at = datetime.datetime.fromisoformat(result["departure_at"])
     return_at = datetime.datetime.fromisoformat(result["return_at"])
-    link = result.get("link")
     return {
         "depart_date": departure_at.date(),
         "return_date": return_at.date(),
@@ -82,6 +85,5 @@ def _parse(result):
         "outbound_minutes": result.get("duration_to"),
         "return_minutes": result.get("duration_back"),
         "price_usd": price,
-        "price_seen_on": price_seen_on(link),
-        "booking_url": AVIASALES_URL + link if link else None,
+        "price_seen_on": price_seen_on(result.get("link")),
     }

@@ -12,5 +12,11 @@ export function shouldRetry(failureCount: number, error: Error): boolean {
 // One cache for the whole app: every component that asks for the same data
 // shares one request and one copy of the answer.
 export function createQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } });
+  // Unused data is dropped after five minutes by default. What the search page
+  // needs is kept, so Back finds it however long a destination was open.
+  for (const key of ["last-search", "origins", "destinations"]) {
+    client.setQueryDefaults([key], { gcTime: Infinity });
+  }
+  return client;
 }

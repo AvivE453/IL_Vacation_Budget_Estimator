@@ -82,24 +82,8 @@ export interface paths {
         /** List Searches */
         get: operations["list_searches"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/searches/{search_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Saved Search */
-        get: operations["get_saved_search"];
-        put?: never;
-        post?: never;
+        /** Save Destination Search */
+        post: operations["save_destination_search"];
         delete?: never;
         options?: never;
         head?: never;
@@ -161,6 +145,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CheapestResult */
+        CheapestResult: {
+            /** City Name */
+            city_name: string;
+            /**
+             * City Name He
+             * @description Hebrew name; null when the seed has none (show city_name)
+             */
+            city_name_he: string | null;
+            /** Iata Code */
+            iata_code: string;
+            /** Estimated Total Amount */
+            estimated_total_amount: number;
+        };
         /** DailyVolume */
         DailyVolume: {
             /**
@@ -341,6 +339,50 @@ export interface components {
              */
             hotel_price_age_days: number;
         };
+        /** DestinationSearchRequest */
+        DestinationSearchRequest: {
+            /** Origin Iata */
+            origin_iata: string;
+            /**
+             * Depart Date
+             * Format: date
+             */
+            depart_date: string;
+            /**
+             * Return Date
+             * Format: date
+             */
+            return_date: string;
+            /** Budget Amount */
+            budget_amount: number;
+            /**
+             * Budget Currency
+             * @default ILS
+             * @enum {string}
+             */
+            budget_currency: "ILS" | "USD" | "EUR";
+            /**
+             * Hotel Tier
+             * @description The tier saved to history; the response always has all three
+             * @default average
+             * @enum {string}
+             */
+            hotel_tier: "budget" | "average" | "luxury";
+            /**
+             * Travelers
+             * @description Everyone flying; each needs a seat
+             * @default 1
+             */
+            travelers: number;
+            /**
+             * Rooms
+             * @description Hotel rooms; a room's price is for two adults (SerpApi's default occupancy)
+             * @default 1
+             */
+            rooms: number;
+            /** Destination Id */
+            destination_id: number;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Detail */
@@ -459,11 +501,6 @@ export interface components {
              * @description The day a real Aviasales search saw this price; null when a live answer didn't say
              */
             price_seen_on: string | null;
-            /**
-             * Booking Url
-             * @description Search for this flight on Aviasales; null for collected data
-             */
-            booking_url: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -519,28 +556,8 @@ export interface components {
             /** City Name */
             city_name: string;
         };
-        /** SavedResult */
-        SavedResult: {
-            /** Cost Rank */
-            cost_rank: number;
-            /** Destination Id */
-            destination_id: number;
-            /** City Name */
-            city_name: string;
-            /**
-             * City Name He
-             * @description Hebrew name; null when the seed has none (show city_name)
-             */
-            city_name_he: string | null;
-            /** Airline Code */
-            airline_code: string | null;
-            /** Airline Name */
-            airline_name: string | null;
-            /** Estimated Total Amount */
-            estimated_total_amount: number;
-        };
-        /** SavedSearch */
-        SavedSearch: {
+        /** RecentSearch */
+        RecentSearch: {
             /** Search Id */
             search_id: number;
             /** Origin Iata */
@@ -573,56 +590,22 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /**
-             * Exact Dates Only
-             * @description null for searches saved before this was recorded
-             */
-            exact_dates_only: boolean | null;
             /**
              * Currency
              * @description Amounts are in the search's budget currency, or USD if it has no rate
              */
             currency: string;
-            /**
-             * Results
-             * @description Empty when no destination fit the budget, none had both a flight and a hotel price, or the currency had no rate
-             */
-            results: components["schemas"]["SavedResult"][];
+            /** @description The one searched; null for a search of every destination */
+            destination: components["schemas"]["Destination"] | null;
+            /** Result Count */
+            result_count: number;
+            /** @description null when no results were saved; one destination's never are */
+            cheapest: components["schemas"]["CheapestResult"] | null;
         };
-        /** SearchSummary */
-        SearchSummary: {
+        /** SavedSearch */
+        SavedSearch: {
             /** Search Id */
             search_id: number;
-            /** Origin Iata */
-            origin_iata: string;
-            /**
-             * Depart Date
-             * Format: date
-             */
-            depart_date: string;
-            /**
-             * Return Date
-             * Format: date
-             */
-            return_date: string;
-            /** Budget Amount */
-            budget_amount: number;
-            /** Budget Currency */
-            budget_currency: string;
-            /**
-             * Hotel Tier
-             * @enum {string}
-             */
-            hotel_tier: "budget" | "average" | "luxury";
-            /** Travelers */
-            travelers: number;
-            /** Rooms */
-            rooms: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
         /** TierEstimate */
         TierEstimate: {
@@ -855,7 +838,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SearchSummary"][];
+                    "application/json": components["schemas"]["RecentSearch"][];
                 };
             };
             /** @description No free database connection; retry after Retry-After */
@@ -869,19 +852,21 @@ export interface operations {
             };
         };
     };
-    get_saved_search: {
+    save_destination_search: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                search_id: number;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationSearchRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -78,7 +78,6 @@ class FlightOption(BaseModel):
     price_seen_on: datetime.date | None = Field(
         description="The day a real Aviasales search saw this price; null when a live answer didn't say"
     )
-    booking_url: str | None = Field(description="Search for this flight on Aviasales; null for collected data")
 
 
 class HotelTierPrice(BaseModel):

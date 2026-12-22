@@ -7,18 +7,19 @@
 def add_flight(
     cur, destination_iata, depart_date, return_date, price_usd,
     airline_code=None, observed_at=None, price_seen_on=None, number_of_stops=None, return_stops=None,
+    depart_time=None,
 ):
     cur.execute(
         """
         INSERT INTO flight_price_observations
             (destination_id, origin_iata, destination_iata, depart_date, return_date,
              price_amount, currency_code, price_amount_usd, airline_code, observed_at, price_seen_on,
-             number_of_stops, return_stops)
+             number_of_stops, return_stops, depart_time)
         SELECT destination_id, 'TLV', iata_code, %(depart)s, %(return)s,
                %(price)s, 'USD', %(price)s, %(airline)s, COALESCE(%(observed_at)s, now()),
                -- Unless a test says otherwise, seen the day it was collected.
                COALESCE(%(seen_on)s, COALESCE(%(observed_at)s, now())::date),
-               %(stops)s, %(return_stops)s
+               %(stops)s, %(return_stops)s, %(depart_time)s
         FROM destinations
         WHERE iata_code = %(iata)s
         """,
@@ -32,6 +33,7 @@ def add_flight(
             "seen_on": price_seen_on,
             "stops": number_of_stops,
             "return_stops": return_stops,
+            "depart_time": depart_time,
         },
     )
     assert cur.rowcount == 1, f"no seeded destination with IATA code {destination_iata}"
@@ -65,25 +67,27 @@ def add_exchange_rate(cur, currency_code, usd_per_unit):
 
 # A past estimate as the history shows it: one search_queries row plus
 # one saved result per destination.
-def add_saved_search(cur, session_id, destination_iatas=("BCN",), budget_currency="USD"):
+def add_saved_search(
+    cur, session_id, destination_iatas=("BCN",), budget_currency="USD", totals_usd=None, budget_amount=5000
+):
     cur.execute(
         """
         INSERT INTO search_queries
             (session_id, origin_iata, depart_date, return_date, budget_amount, budget_currency)
-        VALUES (%s, 'TLV', '2030-06-01', '2030-06-08', 5000, %s)
+        VALUES (%s, 'TLV', '2030-06-01', '2030-06-08', %s, %s)
         RETURNING search_query_id
         """,
-        (session_id, budget_currency),
+        (session_id, budget_amount, budget_currency),
     )
     search_query_id = cur.fetchone()["search_query_id"]
     cur.execute(
         """
         INSERT INTO search_results (search_query_id, destination_id, estimated_total_usd)
-        SELECT %s, destination_id, 1000
-        FROM destinations
-        WHERE iata_code = ANY(%s)
+        SELECT %s, d.destination_id, r.total_usd
+        FROM unnest(%s::text[], %s::numeric[]) AS r (iata_code, total_usd)
+        JOIN destinations AS d ON d.iata_code = r.iata_code
         """,
-        (search_query_id, list(destination_iatas)),
+        (search_query_id, list(destination_iatas), list(totals_usd or [1000] * len(destination_iatas))),
     )
     assert cur.rowcount == len(destination_iatas), f"not every IATA code in {destination_iatas} is a seeded destination"
     return search_query_id

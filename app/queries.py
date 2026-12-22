@@ -13,7 +13,7 @@ DATE_GRID_DAYS = 3
 # The flights a trip can use, shared by estimate_all_tiers and
 # get_collected_flight_options so the ranking and the destination view pick
 # the same flight. For each destination, within MAX_DATE_DRIFT_DAYS of the
-# requested dates:
+# requested dates and not already departed:
 #   1. each distinct flight (airline, stops each way, times) once, at the price
 #      seen most recently - an older price for the same flight is outdated. Those
 #      don't pin down one offer (the same times can come with another
@@ -36,6 +36,9 @@ _FRESH_FLIGHTS_CTES = """
           -- scan; return_date isn't indexed.
           AND f.depart_date BETWEEN %(depart_date)s - %(max_drift)s AND %(depart_date)s + %(max_drift)s
           AND ABS(f.return_date - %(return_date)s) <= %(max_drift)s
+          -- The window can reach back past now. In Israel's time, like depart_time: the database
+          -- runs on UTC. A flight with no time on file counts until its day ends.
+          AND f.depart_date + COALESCE(f.depart_time, '24:00') > now() AT TIME ZONE 'Asia/Jerusalem'
     ),
     latest_per_flight AS (
         SELECT DISTINCT ON (destination_id, depart_date, return_date,
@@ -218,30 +221,29 @@ def _apply_estimate_rules(rows, depart_date, return_date, budget_amount_usd):
     return (exact_matches if exact_matches else viable), has_missing_data
 
 
-# Logs one search into search_queries; returns its id for insert_search_results
-# and the /history "saved ranking" link.
+# Logs one search into search_queries; returns its id for insert_search_results.
 def insert_search_query(
     cur, session_id, origin_iata, depart_date, return_date, budget_amount, budget_currency,
-    hotel_tier="average", exact_dates_only=None, travelers=1, rooms=1,
+    hotel_tier="average", exact_dates_only=None, travelers=1, rooms=1, destination_id=None,
 ):
     cur.execute(
         """
         INSERT INTO search_queries
             (session_id, origin_iata, depart_date, return_date,
-             budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms, destination_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING search_query_id
         """,
         (
             session_id, origin_iata, depart_date, return_date,
-            budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms,
+            budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms, destination_id,
         ),
     )
     return cur.fetchone()["search_query_id"]
 
 
 # Logs one search_results row per destination estimate - costs and airline,
-# frozen for the saved ranking (GET /api/v1/searches/{id}).
+# frozen as they were at search time.
 def insert_search_results(cur, search_query_id, estimates):
     rows = [
         (
@@ -273,57 +275,46 @@ def insert_search_results(cur, search_query_id, estimates):
 
 # Scoped to one anonymous browser session - there are no user accounts,
 # so this is the only thing that keeps /history from mixing every visitor's
-# searches together.
+# searches together. A search run again counts once, as last run. Each comes
+# with how many results it saved and the cheapest of them (NULLs when it saved none),
+# and the destination it was for (NULL when it was for all of them).
 def get_recent_searches(cur, session_id, limit=20):
     cur.execute(
         """
-        SELECT search_query_id, origin_iata, depart_date, return_date,
-               budget_amount, budget_currency, hotel_tier, travelers, rooms, created_at
-        FROM search_queries
-        WHERE session_id = %s
-        ORDER BY created_at DESC
+        WITH last_runs AS (
+            SELECT DISTINCT ON (origin_iata, depart_date, return_date, budget_amount, budget_currency,
+                                hotel_tier, travelers, rooms, destination_id)
+                   search_query_id, origin_iata, depart_date, return_date, budget_amount, budget_currency,
+                   hotel_tier, travelers, rooms, destination_id, created_at
+            FROM search_queries
+            WHERE session_id = %s
+            ORDER BY origin_iata, depart_date, return_date, budget_amount, budget_currency,
+                     hotel_tier, travelers, rooms, destination_id, created_at DESC
+        )
+        SELECT lr.*, COALESCE(best.result_count, 0) AS result_count,
+               best.city_name, best.city_name_he, best.iata_code, best.estimated_total_usd,
+               CASE WHEN lr.destination_id IS NOT NULL THEN json_build_object(
+                   'destination_id', wanted.destination_id, 'iata_code', wanted.iata_code,
+                   'city_name', wanted.city_name, 'city_name_he', wanted.city_name_he,
+                   'country_name', c.country_name, 'country_name_he', c.country_name_he
+               ) END AS destination
+        FROM last_runs AS lr
+        LEFT JOIN destinations AS wanted ON wanted.destination_id = lr.destination_id
+        LEFT JOIN airports AS a ON a.iata_code = wanted.iata_code
+        LEFT JOIN countries AS c ON c.country_code = a.country_code
+        LEFT JOIN LATERAL (
+            SELECT d.city_name, d.city_name_he, d.iata_code, sr.estimated_total_usd,
+                   COUNT(*) OVER () AS result_count  -- counted before the LIMIT
+            FROM search_results AS sr
+            JOIN destinations AS d ON d.destination_id = sr.destination_id
+            WHERE sr.search_query_id = lr.search_query_id
+            ORDER BY sr.estimated_total_usd, d.city_name
+            LIMIT 1
+        ) AS best ON TRUE
+        ORDER BY lr.created_at DESC
         LIMIT %s
         """,
         (session_id, limit),
-    )
-    return cur.fetchall()
-
-
-# One past search's own parameters, or None if it isn't this session's.
-# Separate from get_search_results so a search that saved no results (every
-# destination over budget) still exists rather than looking like a 404.
-def get_search(cur, search_query_id, session_id):
-    cur.execute(
-        """
-        SELECT search_query_id, origin_iata, depart_date, return_date,
-               budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms, created_at
-        FROM search_queries
-        WHERE search_query_id = %s
-          AND session_id = %s
-        """,
-        (search_query_id, session_id),
-    )
-    return cur.fetchone()
-
-
-# A past search's saved results, ranked by total. Scoped to session_id like
-# get_recent_searches: ids are sequential, so without it any browser could
-# read any other browser's search just by changing the number in the URL.
-def get_search_results(cur, search_query_id, session_id):
-    cur.execute(
-        """
-        SELECT sr.destination_id, d.city_name, d.city_name_he, sr.estimated_total_usd,
-               al.airline_name, sr.airline_code,
-               RANK() OVER (ORDER BY sr.estimated_total_usd ASC) AS cost_rank
-        FROM search_results AS sr
-        JOIN destinations AS d ON d.destination_id = sr.destination_id
-        JOIN search_queries AS sq ON sq.search_query_id = sr.search_query_id
-        LEFT JOIN airlines AS al ON al.airline_code = sr.airline_code
-        WHERE sr.search_query_id = %s
-          AND sq.session_id = %s
-        ORDER BY cost_rank
-        """,
-        (search_query_id, session_id),
     )
     return cur.fetchall()
 

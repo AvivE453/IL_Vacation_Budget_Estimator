@@ -22,7 +22,7 @@ def test_operation_ids_are_the_route_function_names():
         "data_quality",
         "create_estimate",
         "list_searches",
-        "get_saved_search",
+        "save_destination_search",
         "destinations",
         "destination_trip",
         "destination_date_grid",
@@ -35,6 +35,6 @@ def test_errors_the_routes_raise_are_documented():
     for path in paths.values():
         for operation in path.values():
             assert "503" in operation["responses"]
-    assert "404" in paths["/api/v1/searches/{search_id}"]["get"]["responses"]
+    assert "404" in paths["/api/v1/searches"]["post"]["responses"]
     assert "404" in paths["/api/v1/destinations/{destination_id}/trip"]["get"]["responses"]
     assert "404" in paths["/api/v1/destinations/{destination_id}/date-grid"]["get"]["responses"]

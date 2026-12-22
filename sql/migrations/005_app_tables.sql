@@ -22,8 +22,7 @@ CREATE TABLE search_queries (
         CHECK (hotel_tier IN ('budget', 'average', 'luxury')),
     -- Whether estimate_all_tiers found an exact depart/return date
     -- match for this search (vs falling back to nearest-available dates for
-    -- everyone) -- so /history/<id> can disclose the same precision caveat
-    -- shown at search time, not just the saved prices with no context.
+    -- everyone). Recorded with the search; no page shows it.
     -- NULL for rows predating this column: precision at the time is unknown.
     exact_dates_only           BOOLEAN,
     created_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -42,6 +41,6 @@ CREATE TABLE search_results (
     airline_code                  VARCHAR(3) REFERENCES airlines(airline_code)
 );
 
--- Used by get_search_results (/history/<id>) to fetch one search's saved
--- ranking, and by ON DELETE CASCADE above when a search_queries row is deleted.
+-- Used by get_recent_searches (/history) to find each search's cheapest
+-- result, and by ON DELETE CASCADE above when a search_queries row is deleted.
 CREATE INDEX idx_search_results_query ON search_results(search_query_id);

@@ -16,6 +16,7 @@ erDiagram
     destinations ||--o| hotel_prices : "destination_id"
     search_queries ||--o{ search_results : "search_query_id (ON DELETE CASCADE)"
     destinations ||--o{ search_results : "destination_id"
+    destinations ||--o{ search_queries : "destination_id (NULL: all of them)"
     airlines ||--o{ search_results : "airline_code"
 ```
 
@@ -124,15 +125,13 @@ hotel search per user search would use up the monthly quota.
 
 | Table | One row is | Holds |
 |---|---|---|
-| `search_queries` | One search a user ran | Origin, dates, budget and currency, hotel tier, travelers, rooms, and whether the results were exact-date matches |
+| `search_queries` | One search a user ran | Origin, the one destination (`NULL` for all of them), dates, budget and currency, hotel tier, travelers, rooms, and whether the results were exact-date matches |
 | `search_results` | One destination in that search's results | Flight, hotel and total estimate in USD, and the airline |
 
 - **History without accounts.** `session_id` is a random UUID kept in a cookie for 30 days from
-  the last visit. A browser's history shows only its own searches, and another browser's search
-  id returns 404, even though ids are sequential.
-- **Frozen values.** Results are stored as they were at search time. Opening a saved search shows
-  what was shown then, not a recalculation on today's prices. The rank isn't stored: it's computed
-  from the frozen totals when read (`RANK() OVER (ORDER BY estimated_total_usd)`).
+  the last visit. A browser's history shows only its own searches.
+- **Frozen values.** Results are stored as they were at search time. The history shows how many there
+  were and the cheapest at its price then, not a recalculation on today's prices.
 - **Only the chosen tier is saved.** A search computes all three hotel tiers so the interface can
   switch between them, but only the one the user picked is written.
 - **`ON DELETE CASCADE`.** Deleting a search deletes its results.
@@ -141,8 +140,9 @@ hotel search per user search would use up the monthly quota.
   - 1–9 travelers and 1–9 rooms, and no more rooms than travelers;
   - the hotel tier is one of `budget`, `average` or `luxury`.
 
-Opening a single destination's page isn't saved as a search. It has no budget or ranking to
-store; its live flight results go to `flight_price_observations` instead.
+A search for one destination, made in the form, is saved with no rows in `search_results`: there's no
+ranking to store, and its live flight results go to `flight_price_observations` instead. Opening a
+destination's page any other way isn't saved.
 
 ## Integrity: what the database enforces
 
@@ -166,7 +166,7 @@ Every primary key and unique constraint has its own index. Beyond those there ar
 | Index | Used by |
 |---|---|
 | `idx_flight_obs_depart_date` | The estimate query, which looks for flights within ±4 days of the requested departure. The condition is written as a plain `BETWEEN` so the index can be used |
-| `idx_search_results_query` | Opening a saved search: all the results of one search |
+| `idx_search_results_query` | The history: each search's result count and cheapest result |
 
 `uq_flight_obs` leads with `destination_id`, so it also serves per-destination lookups, such as
 the data-quality page's flight count per destination, with no extra index.

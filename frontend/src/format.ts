@@ -36,13 +36,21 @@ export function formatDate(isoDate: string): string {
   return `${day}.${month}.${year}`;
 }
 
-const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+const WEEKDAYS = ["יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "שבת"];
 
-// "2026-11-07" -> "ש׳ 7.11": the weekday matters when choosing between dates.
+export function weekday(isoDate: string): string {
+  return WEEKDAYS[new Date(isoDate).getUTCDay()];
+}
+
+// "2026-11-07" -> "7.11"
+export function dayMonth(isoDate: string): string {
+  const [, month, day] = isoDate.split("-").map(Number);
+  return `${day}.${month}`;
+}
+
+// "2026-11-07" -> "שבת 7.11": the weekday matters when choosing between dates.
 export function shortDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return `${WEEKDAYS[weekday]} ${day}.${month}`;
+  return `${weekday(isoDate)} ${dayMonth(isoDate)}`;
 }
 
 // "2026-10-12T13:55:12Z" -> "12.10.2026 16:55", in the browser's time zone.
@@ -69,6 +77,14 @@ export function daysAgo(days: number | null): string {
   return `לפני ${days} ימים`;
 }
 
+// "היום, 16:55", "אתמול, 16:55", then "לפני 3 ימים": the hour helps only to tell recent ones apart.
+export function whenDone(isoTimestamp: string): string {
+  const d = new Date(isoTimestamp);
+  const days = daysSince(toIsoDate(d.getFullYear(), d.getMonth(), d.getDate()));
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return days < 2 ? `${daysAgo(days)}, ${time}` : daysAgo(days);
+}
+
 export function daysSince(isoDate: string): number {
   return nightsBetween(isoDate, todayIso());
 }
@@ -78,12 +94,19 @@ export function clock(time: string | null): string {
   return time === null ? "-" : time.slice(0, 5);
 }
 
-// A flight leg's day and, when known, its time: "ש׳ 7.11, 18:55" or "ש׳ 7.11".
+// A flight leg's day and, when known, its time: "שבת 7.11, 18:55" or "שבת 7.11".
 export function legTime(isoDate: string, time: string | null): string {
   return time === null ? shortDate(isoDate) : `${shortDate(isoDate)}, ${clock(time)}`;
 }
 
-// 305 -> "5:05" (hours:minutes; the column header names the unit)
+export function stops(count: number): string {
+  if (count === 0) {
+    return "ישירה";
+  }
+  return count === 1 ? "עצירה אחת" : `${count} עצירות`;
+}
+
+// 305 -> "5:05" (hours:minutes)
 export function duration(minutes: number | null): string {
   if (minutes === null) {
     return "-";
@@ -102,6 +125,10 @@ export function cityName(place: { city_name: string; city_name_he?: string | nul
 
 export function countryName(place: { country_name: string; country_name_he?: string | null }): string {
   return place.country_name_he ?? place.country_name;
+}
+
+export function placeName(place: Parameters<typeof cityName>[0] & Parameters<typeof countryName>[0]): string {
+  return `${cityName(place)}, ${countryName(place)}`;
 }
 
 export function travelers(count: number): string {

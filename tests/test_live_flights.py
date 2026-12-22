@@ -73,7 +73,6 @@ def test_parses_every_field(fake_get):
             "return_minutes": 305,
             "price_usd": 176.0,
             "price_seen_on": datetime.date(2026, 10, 4),
-            "booking_url": "https://www.aviasales.com/search/TLV0106BCN08061?t=abc&search_date=04102026&expected_price=176",
         }
     ]
 
@@ -105,6 +104,18 @@ def test_results_for_other_dates_are_dropped(fake_get):
     fake_get(response(200, {"data": [other_day, RESULT]}))
 
     assert [o["depart_date"] for o in fetch()] == [DEPART]
+
+
+# Around now, so the date asked for is the flight's own: two hours either side can cross midnight.
+@pytest.mark.parametrize(("hours", "offered"), [(-2, False), (2, True)])
+def test_a_flight_that_already_left_is_dropped(fake_get, hours, offered):
+    israel = datetime.timezone(datetime.timedelta(hours=3))
+    departs = datetime.datetime.now(israel) + datetime.timedelta(hours=hours)
+    fake_get(response(200, {"data": [{**RESULT, "departure_at": departs.isoformat(timespec="seconds")}]}))
+
+    options = live_flights.fetch_live_flight_options("TLV", "BCN", departs.date(), RETURN)
+
+    assert len(options) == offered
 
 
 def test_nothing_cached_is_an_empty_list_not_a_failure(fake_get):

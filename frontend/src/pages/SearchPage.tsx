@@ -1,16 +1,26 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigationType } from "react-router";
 
-import { api, type Schemas, unwrap, validationMessages } from "../api/client";
+import { api, unwrap, validationMessages } from "../api/client";
+import homePhoto from "../assets/home.webp";
 import EstimateResults from "../components/EstimateResults";
+import PhotoCredit from "../components/PhotoCredit";
 import SearchForm from "../components/SearchForm";
-import { destinationUrl } from "../links";
+import { RESULTS_HASH, useEstimate, useLastSearch, useViewDestination } from "../lastSearch";
+
+const HOME_CREDIT = {
+  author: "Andrzej Rękas",
+  license: "CC BY-SA 4.0",
+  source: "https://commons.wikimedia.org/wiki/File:Navagio_Beach._View_of_the_Shipwreck_Beach.jpg",
+};
 
 // The form and its results on one page, so the form stays above them for the
 // next search.
 export default function SearchPage() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const viewDestination = useViewDestination();
+  const { lastSearch, setLastSearch } = useLastSearch();
+  const { estimate, isPending, error } = useEstimate();
   const origins = useQuery({
     queryKey: ["origins"],
     queryFn: () => unwrap(api.GET("/api/v1/origins")),
@@ -20,18 +30,24 @@ export default function SearchPage() {
     queryFn: () => unwrap(api.GET("/api/v1/destinations")),
   });
 
-  // A mutation, not a query: it runs only when the form is submitted, and it
-  // writes - every estimate is saved to this browser's history.
-  const estimate = useMutation({
-    mutationFn: (request: Schemas["EstimateRequest"]) => unwrap(api.POST("/api/v1/estimates", { body: request })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["searches"] }),
-  });
+  // Once the form is in: it opens above the answer and would push it down.
+  const answer = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  const openedOnResults = useNavigationType() !== "POP" && hash === RESULTS_HASH;
+  const formIsIn = Boolean(origins.data && destinations.data);
+  useEffect(() => {
+    if (openedOnResults && formIsIn) {
+      answer.current?.scrollIntoView();
+    }
+  }, [openedOnResults, formIsIn]);
 
-  const errors = validationMessages(estimate.error);
+  const errors = validationMessages(error);
 
   return (
     <>
-      <div className="hero">
+      <div className="hero hero-home">
+        <img src={homePhoto} alt="" fetchPriority="high" />
+        <PhotoCredit {...HOME_CREDIT} />
         <h1>לאן טסים בתקציב שלך?</h1>
         <p>
           משווים טיסה ומלון ל-{destinations.data ? destinations.data.length : ""} יעדים ביציאה מישראל, ומוצאים את
@@ -47,40 +63,40 @@ export default function SearchPage() {
         <SearchForm
           origins={origins.data}
           destinations={destinations.data}
-          isSubmitting={estimate.isPending}
-          onEstimate={estimate.mutate}
-          onViewDestination={(destinationId, request) =>
-            navigate(
-              destinationUrl(destinationId, {
-                ...request,
-                currency: request.budget_currency,
-                budget: request.budget_amount,
-                tier: request.hotel_tier,
-              }),
-            )
-          }
+          isSubmitting={isPending}
+          onEstimate={estimate}
+          onViewDestination={viewDestination}
         />
       )}
 
-      {estimate.error && (
-        <div className="error" role="alert">
-          {errors.length > 0 ? (
-            <ul>
-              {errors.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          ) : (
-            `החיפוש נכשל: ${estimate.error.message}`
-          )}
-        </div>
-      )}
-
-      {/* A new key per search: React builds a fresh EstimateResults, so the
-          tier picked for the last search doesn't carry over to this one. */}
-      {estimate.data && (
-        <EstimateResults key={estimate.data.search_id} request={estimate.variables} response={estimate.data} />
-      )}
+      <div ref={answer} className={isPending ? "search-answer-pending" : undefined}>
+        {isPending && (
+          <p className="updating" role="status">
+            מחפשים את המחירים של היום...
+          </p>
+        )}
+        {error && (
+          <div className="error" role="alert">
+            {errors.length > 0 ? (
+              <ul>
+                {errors.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
+            ) : (
+              `החיפוש נכשל: ${error.message}`
+            )}
+          </div>
+        )}
+        {/* Hidden while a new search runs or after it failed: they'd pass for its answer. */}
+        {lastSearch && !isPending && !error && (
+          <EstimateResults
+            {...lastSearch}
+            onTierChange={(tier) => setLastSearch({ ...lastSearch, tier })}
+            destinations={destinations.data ?? []}
+          />
+        )}
+      </div>
     </>
   );
 }

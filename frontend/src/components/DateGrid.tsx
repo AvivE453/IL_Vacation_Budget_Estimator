@@ -2,7 +2,17 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { addDays, formatDate, type HotelTier, money, nights, shortDate, TIER_NAMES, todayIso } from "../format";
+import {
+  addDays,
+  dayMonth,
+  formatDate,
+  type HotelTier,
+  money,
+  nights,
+  TIER_NAMES,
+  todayIso,
+  weekday,
+} from "../format";
 
 type TripQuery = {
   depart_date: string;
@@ -23,17 +33,37 @@ type Props = {
 // The arrows move the grid a week at a time.
 const STEP_DAYS = 7;
 
+// By rank, not by distance from the cheapest: one very expensive date would otherwise leave
+// every other one looking cheap.
+function priceLevel(price: number, sortedPrices: number[]): "low" | "mid" | "high" {
+  const last = sortedPrices.length - 1;
+  if (price <= sortedPrices[Math.floor(last / 3)]) {
+    return "low";
+  }
+  return price >= sortedPrices[Math.ceil((2 * last) / 3)] ? "high" : "mid";
+}
+
+function DateHeader({ date, scope, pointed }: { date: string; scope: "col" | "row"; pointed: boolean }) {
+  return (
+    <th scope={scope} className={pointed ? "pointed" : undefined}>
+      <small>{weekday(date)}</small> <span>{dayMonth(date)}</span>
+    </th>
+  );
+}
+
 // Departure dates down the side, return dates across the top, each cell the
-// cheapest round-trip flight on file for exactly that pair - green the
-// cheapest, red the priciest. Colored by the flight, not the total: the hotel
-// costs the same each night, so totals would only rank short trips first.
-// An empty cell is a pair with no flight on file: missing data, not a price of zero.
+// cheapest round-trip flight on file for exactly that pair. Colored by the
+// flight, not the total: the hotel costs the same each night, so totals would
+// only rank short trips first. A dot is a pair with no flight on file: missing
+// data, not a price of zero.
 //
 // The grid starts around the trip's dates and the arrows move it; the page
 // gives it a new key when the trip's dates change, so a picked cell starts a
 // fresh grid around the new trip.
 export default function DateGrid({ destinationId, query, tier, onPick }: Props) {
   const [shift, setShift] = useState({ depart: 0, back: 0 });
+  // The cell under the mouse or in focus: its two dates light up.
+  const [pointed, setPointed] = useState<{ depart: string; back: string } | null>(null);
   const center = {
     ...query,
     depart_date: addDays(query.depart_date, shift.depart),
@@ -68,15 +98,7 @@ export default function DateGrid({ destinationId, query, tier, onPick }: Props) 
   const returnDates = offsets.map((offset) => addDays(center.return_date, offset));
   const cells = new Map(cellList.map((cell) => [`${cell.depart_date}|${cell.return_date}`, cell]));
 
-  const prices = cellList.map((cell) => cell.flight_amount);
-  const cheapest = Math.min(...prices);
-  const priciest = Math.max(...prices);
-
-  // 120 (green) for the cheapest down to 0 (red) for the priciest.
-  function color(price: number): string {
-    const share = priciest === cheapest ? 0 : (price - cheapest) / (priciest - cheapest);
-    return `hsl(${Math.round(120 * (1 - share))}, 65%, 82%)`;
-  }
+  const sortedPrices = cellList.map((cell) => cell.flight_amount).sort((a, b) => a - b);
 
   // A move is allowed while the grid still holds a trip - its latest return
   // after its earliest departure; its middle pair needn't be one - and an
@@ -107,65 +129,57 @@ export default function DateGrid({ destinationId, query, tier, onPick }: Props) 
     </button>
   );
 
-  const possiblePairs = departDates.filter((d) => d >= today).flatMap((d) => returnDates.filter((r) => r > d)).length;
   const moved = shift.depart !== 0 || shift.back !== 0;
 
   return (
     <section className="card">
       <h2>תאריכים גמישים</h2>
       <p className="note">
-        מחיר הטיסה הלוך-חזור לאדם. ירוק הוא הזול ביותר, ומעבר עם העכבר מראה את הסך לכל הנוסעים עם מלון{" "}
-        {TIER_NAMES[tier]}. יש לנו מחירים ל-{cellList.length} מתוך {possiblePairs} צירופי תאריכים; תא ריק הוא צירוף שאין
-        לו מחיר שנאסף. החצים מזיזים את הטבלה בשבוע, ולחיצה על תא מציגה את הטיול הזה.
+        {cellList.length > 0
+          ? "מחיר טיסה הלוך-חזור לאדם. לחיצה על מחיר מציגה את הטיול בתאריכים האלה."
+          : "אין לנו מחירים לתאריכים האלה. החצים מציגים שבוע אחר."}
       </p>
-      {moved && (
-        <p>
-          <button type="button" className="btn" onClick={() => setShift({ depart: 0, back: 0 })}>
-            חזרה לתאריכים שבחרתם
-          </button>
-        </p>
-      )}
-      {grid.isPlaceholderData && <p className="updating">טוען...</p>}
       <div className="grid-scroll">
-        <table className="date-grid">
+        <table className="date-grid" aria-label="מחירי טיסות לפי תאריכים">
           <thead>
             <tr>
-              {/* Split diagonally: return dates run across the top, departure dates down the side. */}
-              <th className="grid-corner">
-                <span className="corner-return">חזרה</span>
-                <span className="corner-depart">יציאה</span>
+              <th rowSpan={2} className="grid-axis">
+                <div>
+                  יציאה
+                  {arrow("יציאה מוקדמת יותר", "↑", -STEP_DAYS, 0)}
+                </div>
               </th>
-              {returnDates.map((r, i) => (
-                <th key={r}>
-                  {i === 0 && arrow("חזרה מוקדמת יותר", "→", 0, -STEP_DAYS)}
-                  {shortDate(r)}
-                  {i === returnDates.length - 1 && arrow("חזרה מאוחרת יותר", "←", 0, STEP_DAYS)}
-                </th>
+              <th colSpan={returnDates.length} scope="colgroup" className="grid-axis">
+                <div>
+                  {arrow("חזרה מוקדמת יותר", "→", 0, -STEP_DAYS)}
+                  חזרה
+                  {arrow("חזרה מאוחרת יותר", "←", 0, STEP_DAYS)}
+                </div>
+              </th>
+            </tr>
+            <tr>
+              {returnDates.map((r) => (
+                <DateHeader key={r} date={r} scope="col" pointed={pointed?.back === r} />
               ))}
             </tr>
           </thead>
           <tbody>
-            {departDates.map((d, i) => (
+            {departDates.map((d) => (
               <tr key={d}>
-                <th>
-                  {i === 0 && arrow("יציאה מוקדמת יותר", "▲", -STEP_DAYS, 0)}
-                  {shortDate(d)}
-                  {i === departDates.length - 1 && arrow("יציאה מאוחרת יותר", "▼", STEP_DAYS, 0)}
-                </th>
+                <DateHeader date={d} scope="row" pointed={pointed?.depart === d} />
                 {returnDates.map((r) => {
                   const cell = cells.get(`${d}|${r}`);
-                  const isRequested = d === query.depart_date && r === query.return_date;
-                  const className = isRequested ? "requested" : undefined;
+                  const requested = d === query.depart_date && r === query.return_date ? "requested" : "";
                   if (r <= d) {
-                    return <td key={r} className="impossible" />;
+                    return <td key={r} />;
                   }
                   if (d < today) {
-                    return <td key={r} className="impossible" title="תאריך היציאה כבר עבר" />;
+                    return <td key={r} title="תאריך היציאה כבר עבר" />;
                   }
                   if (cell === undefined) {
                     return (
-                      <td key={r} className={className}>
-                        &mdash;
+                      <td key={r} className={`no-price ${requested}`} title="אין מחיר">
+                        ·
                       </td>
                     );
                   }
@@ -175,14 +189,19 @@ export default function DateGrid({ destinationId, query, tier, onPick }: Props) 
                       ? `אין מחיר למלון ${TIER_NAMES[tier]}`
                       : `${money(total, currency)} עם מלון ${TIER_NAMES[tier]}`;
                   return (
-                    <td key={r} className={className} style={{ background: color(cell.flight_amount) }}>
+                    <td key={r} className={`price-${priceLevel(cell.flight_amount, sortedPrices)} ${requested}`}>
                       <button
                         type="button"
                         onClick={() => onPick(d, r)}
+                        onMouseEnter={() => setPointed({ depart: d, back: r })}
+                        onMouseLeave={() => setPointed(null)}
+                        onFocus={() => setPointed({ depart: d, back: r })}
+                        onBlur={() => setPointed(null)}
                         title={`${nights(cell.nights)}: ${totalNote}`}
                         aria-label={`יציאה ${formatDate(d)}, חזרה ${formatDate(r)}: טיסה ${money(cell.flight_amount, currency)} לאדם, ${nights(cell.nights)}, ${totalNote}`}
                       >
-                        {Math.round(cell.flight_amount).toLocaleString("en-US")}
+                        {money(cell.flight_amount, currency)}
+                        {cell.flight_amount === sortedPrices[0] && <small>הכי זול</small>}
                       </button>
                     </td>
                   );
@@ -190,7 +209,29 @@ export default function DateGrid({ destinationId, query, tier, onPick }: Props) 
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <th>{arrow("יציאה מאוחרת יותר", "↓", STEP_DAYS, 0)}</th>
+              <td colSpan={returnDates.length}>
+                {grid.isPlaceholderData && <span className="updating">טוען...</span>}
+              </td>
+            </tr>
+          </tfoot>
         </table>
+      </div>
+      <div className="grid-footer">
+        <ul className="grid-legend" role="list" aria-label="מקרא">
+          <li className="price-low">זול</li>
+          <li className="price-mid">בינוני</li>
+          <li className="price-high">יקר</li>
+          <li className="requested">התאריכים שלך</li>
+          <li className="no-price">אין מחיר</li>
+        </ul>
+        {moved && (
+          <button type="button" className="btn" onClick={() => setShift({ depart: 0, back: 0 })}>
+            חזרה לתאריכים שבחרתם
+          </button>
+        )}
       </div>
     </section>
   );

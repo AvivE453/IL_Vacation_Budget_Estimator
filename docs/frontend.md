@@ -38,10 +38,12 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `src/App.tsx` | The routes |
 | `src/Layout.tsx` | The header and menu every page shares; the page renders into its `<Outlet />` |
 | `src/pages/` | One component per route |
-| `src/components/` | The parts the pages use: the search form, the results, the date grid, the age tag |
+| `src/components/` | The parts the pages use: the search form, the results and their cards, the date grid, the age tag |
 | `src/api/` | The typed client (`client.ts`) and the generated types (`schema.d.ts`) |
 | `src/queryClient.ts` | The query cache and its retry rule |
-| `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names) and the destination view's URL |
+| `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names), the destination view's URL, and the links to Aviasales and Google Hotels |
+| `src/photos/`, `src/destinationPhotos.ts` | The destinations' photos, named by airport code, and each one's credit |
+| `src/assets/home.webp` | The search page's header photo; its credit is in `SearchPage.tsx` |
 | `src/styles.css` | All the styling |
 | `src/test/`, `*.test.tsx`, `e2e/` | Component tests (Vitest) and end-to-end tests (Playwright) |
 
@@ -52,8 +54,7 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `/` | `SearchPage`: the form, then the ranked results | `GET /origins`, `GET /destinations`, `POST /estimates` |
 | `/destinations/:destinationId?depart_date=…` | `DestinationPage`: one destination's flights, hotel and date grid | `GET /destinations/{id}/trip`, `GET /destinations/{id}/date-grid` |
 | `/history` | `HistoryPage`: this browser's last 20 searches | `GET /searches` |
-| `/history/:searchId` | `SavedSearchPage`: one search and the ranking saved with it | `GET /searches/{id}` |
-| `/data-quality` | `DataQualityPage`: coverage per destination, collection per day | `GET /data-quality` |
+| `/data-quality` | `DataQualityPage`: coverage per destination, collection per day. Linked from the README only: it's about the project, not for planning a trip | `GET /data-quality` |
 | anything else | `NotFoundPage` | — |
 
 Routing happens in the browser: a `Link` changes the URL without loading a new page, so the
@@ -92,16 +93,17 @@ retries.
 - **`queryKey` is the data's identity**, and holds everything the request depends on:
   `["trip", destinationId, query]` refetches when the dates change, and an answer that arrives
   late is stored under its own key instead of overwriting the current one.
-  Keys: `origins`, `destinations`, `searches`, `searches/{id}`, `trip`, `date-grid`, `data-quality`.
+  Keys: `origins`, `destinations`, `searches`, `trip`, `date-grid`, `data-quality`.
 - **Estimates are a mutation**: they run on submit and save a search. On success,
-  `invalidateQueries(["searches"])` marks the history (and every saved search) stale.
+  the answer goes into the cache as the last search, and `invalidateQueries(["searches"])` marks the
+  history stale. `useEstimate` ([lastSearch.ts](../frontend/src/lastSearch.ts)) reads the mutation's state by
+  its key, because a past search starts it on one page and the search page shows it.
   Mutations never retry, so a failed `POST` can't save the same search twice.
 - **Retries** ([queryClient.ts](../frontend/src/queryClient.ts)): queries retry up to three
   times (1, 2, 4 s apart), except on a status under 500 - a 404 or 422 fails the same way again.
 - **The destination view's trip** has `staleTime: Infinity` (it's a live Travelpayouts search; no
   refetch on window focus) and, like the date grid, `placeholderData: keepPreviousData`: the last
   answer stays on screen, marked as updating, until the next one arrives.
-- **A saved search's query** is `enabled` only for an integer id.
 
 ## Where state lives
 
@@ -109,52 +111,94 @@ retries.
 |---|---|---|
 | Server data | The query cache | Shared by every component that asks, kept across navigation |
 | The destination view's search (dates, origin, currency, party, tier, budget) | The URL (`useSearchParams`) | A refresh, the Back button and a shared link all show the same trip |
-| Form inputs, search mode | `useState` in `SearchForm` | Local to the form until submit |
+| Form inputs, search mode | `useState` in `SearchForm` | Local to the form until submit, which also puts them in the cache |
 | The trip length while dates are typed | `useRef` in `SearchForm` | Remembered between renders, never shown |
-| The tier shown in the results | `useState` in `EstimateResults` | The response holds all three tiers, so switching needs no request |
+| The last search: the form as submitted, the results, the tier shown | The query cache (`last-search`, [lastSearch.ts](../frontend/src/lastSearch.ts)) | Opening a destination unmounts the search page; Back finds it all there, with no new request. A page refresh clears it |
 | "Direct flights only", the date grid's offset | `useState` | How the view is shown, not part of the trip |
 
 Values read from the URL come from outside the app and are checked: an unknown `tier` falls back
 to `average` (the API never sees the tier, so nothing else would). A component given a `key` is
-rebuilt when the key changes: `EstimateResults` gets the search id (a new search starts on the
-tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-centers the grid).
+rebuilt when the key changes: `DateGrid` gets the trip's dates (a picked cell re-centers the grid).
+
+`Layout` scrolls to the top when a link opens another page. Back and Forward are left to the browser,
+which returns to where the page was scrolled: the results are in the cache, so they're there to scroll to.
 
 ## The search page
 
 - **[SearchForm](../frontend/src/components/SearchForm.tsx)** has two modes. "Where can I go?"
   posts an estimate. "A specific destination" picks one from a `datalist` (Hebrew names, matched
   in English too; `setCustomValidity` blocks submitting until a listed one is chosen) and opens
-  its view by URL, without a request of its own.
+  its view by URL, saving the search to the history on the way.
+- The form opens on a week's trip leaving in two weeks: a search for today finds few flights that
+  haven't left yet.
 - All inputs are controlled and hold strings; `handleSubmit` converts them once. Moving the
   departure keeps the trip's length. Party buttons set travelers and rooms together; typing a
   traveler count sets rooms to one per four people. The budget's number field and slider share
   one value. Switching the currency doesn't convert the amount.
+- **"More options"** (a `<details>`) holds the airport and the exact travelers and rooms, summed up in
+  its title while closed. A value rejected inside it opens it (`onInvalidCapture`): the browser can't
+  point at a hidden field, and the search button would seem to do nothing.
 - **[EstimateResults](../frontend/src/components/EstimateResults.tsx)** shows the request that
-  was sent (`estimate.variables`), not the form's current values. Each row links to the
-  destination view with the same search. It tells apart the three empty cases the API reports:
+  was sent (`estimate.variables`), not the form's current values. Each destination is a card
+  that links to the destination view with the same search. It tells apart the three empty cases the API reports:
   results, missing data (`has_missing_data`: not the budget's fault), and nothing within budget.
   With no exchange rate for the currency, amounts are in USD and nothing is filtered.
 
+- **[DestinationCard](../frontend/src/components/DestinationCard.tsx)**: the photo, the flights, the
+  hotel, the total and what is left of the budget. The prices' ages turn amber by the same limits as
+  `AgeTag`. The country and the airport code come from the destinations list, since an estimate
+  doesn't carry them. The card has one link to the trip, stretched over it by CSS (`.card-link::after`);
+  the photo's credit sits above it, so it stays clickable.
+- **Photos** are from Wikimedia Commons under free licenses that require a credit next to the photo.
+  To add one, put `src/photos/<airport code>.webp` (about 720x480) and its entry in
+  `src/photos/credits.json`. Tests fail on a photo without a credit, and on a destination in the seed
+  without a photo; if one is missing anyway, the card shows a plain blue background.
+
+## Past searches
+
+- **[HistoryPage](../frontend/src/pages/HistoryPage.tsx)** shows a
+  [card](../frontend/src/components/SearchCard.tsx) per search: what was asked, how many destinations
+  it found and the cheapest, with its photo and the price on the day of the search. A search for one
+  destination has its own tag, and shows that destination instead.
+- **The whole card is one button** that runs the search again with today's prices (`useSearchAgain` in
+  [lastSearch.ts](../frontend/src/lastSearch.ts)): it fills the form, starts the estimate and opens
+  `/#results`, where the search page scrolls past the form to the answer. That saves another search,
+  and the API lists a repeated search once. For one destination it opens that destination's view, as
+  the form does (`useViewDestination`, which also saves the search; the view itself saves nothing, since
+  results and shared links open it too).
+- **Dates that already passed** can't be searched: the card says so, and only opens the form, moved to
+  two weeks from now at the same length, with a message to pick new dates (`datesPassed`, until the next
+  submit). The last results are cleared.
+
 ## The destination view
 
-- **[DestinationPage](../frontend/src/pages/DestinationPage.tsx)**: a summary (the cheapest
-  flight for the whole party plus the hotel for the chosen tier), what the live search did
-  (`live_status`: `found`, `empty`, `failed` or `off`), the tier buttons, and every flight option,
-  with a "direct flights only" filter. The summary always uses the cheapest flight, filter or not.
+- **[DestinationPage](../frontend/src/pages/DestinationPage.tsx)**: a header with
+  the city's photo beside the text (above it on a phone), a summary (the cheapest
+  flight for the whole party plus the hotel for the chosen tier), where the
+  flights come from (live, collected for these dates, collected for the nearest ones, or none; a live
+  search that failed or is off is mentioned, an empty one isn't), the tier buttons, and a
+  [card](../frontend/src/components/FlightCard.tsx) per flight option (the five cheapest, and a button
+  for the rest), with a "direct flights only" filter. The summary always uses the cheapest flight, filter or not.
+- **Search links** ([links.ts](../frontend/src/links.ts)), since nothing is booked here: a hotel
+  search on Google Hotels for the nights of the flights found, and a flight search on Aviasales,
+  one for the whole list, since its flights share their dates. With no flights, both are for the
+  requested dates. Google documents no link
+  format: the dates go in the search text, and the number of guests can't be passed.
 - **[DateGrid](../frontend/src/components/DateGrid.tsx)**: departure dates down the side, return
-  dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, colored
-  green (cheapest) to red (priciest) by the flight price, not the total, which would rank the
-  shortest trips first. An empty cell is missing data; past departures are unavailable. The
-  arrows move the grid a week while it still holds a possible trip; picking a cell makes it the
-  search.
+  dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, marked
+  cheap, average or expensive by its rank in the grid (thirds), so one very expensive date doesn't
+  make the rest look cheap. It's the flight price, not the total, which would rank the shortest
+  trips first. A dot is missing data; past departures and returns before the departure are blank.
+  Pointing at a price lights up its two dates. The arrows above and below the departure dates, and at both
+  ends of the return dates, move them a week while the grid still holds a possible trip; picking a cell makes it the search. On a phone the
+  grid scrolls sideways and the departure dates stay in place.
 - **[AgeTag](../frontend/src/components/AgeTag.tsx)**: "seen N days ago", amber once a flight
   price is over 7 days old or a hotel price over 30.
 
 ## Hebrew and right to left
 
 - `dir="rtl"` on `<html>` sets the direction for the whole page, and the CSS uses logical
-  properties (`padding-inline-start`, `text-align: start`), so nothing assumes left or right
-  except the date grid's diagonal corner.
+  properties (`padding-inline-start`, `text-align: start`), so nothing assumes left or right.
 - **Mixed Hebrew and English in one sentence**: the browser lays out English and numbers left to
   right, and a number right after an English code joins its run. So the trip sentence puts the
   origin last - "7.11.2026 – 14.11.2026 (7 לילות), 2 נוסעים בחדר אחד, יציאה מ-TLV, תקציב …":
@@ -162,7 +206,7 @@ tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-center
 - **Names**: `cityName()` / `countryName()` show the Hebrew name and fall back to the English one
   when the seed has none (the `*_he` columns are nullable; see [database.md](database.md)).
 - **[format.ts](../frontend/src/format.ts)**: dates as Israel writes them (`7.11.2026`,
-  `ש׳ 7.11` with the weekday), whole-unit money (`8,000 ₪`), and counts with their Hebrew
+  `שבת 7.11` with the weekday), whole-unit money (`8,000 ₪`), and counts with their Hebrew
   singular (`לילה אחד`, `יעד אחד`). Today is the browser's local date, not
   `toISOString()`'s UTC one, which in Israel is still yesterday until 02:00 or 03:00. Date
   arithmetic runs in UTC so a daylight-saving change can't shift a day.
@@ -172,14 +216,20 @@ tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-center
 ## Styling and accessibility
 
 - One stylesheet, [styles.css](../frontend/src/styles.css), with the colors as variables on
-  `:root`. The search form's grid fits as many 220px columns as there's room for; wide tables
-  scroll sideways on a narrow screen; one media query adjusts the hero and buttons on phones.
+  `:root`: navy on warm sand, for text and (as `--accent`) for what to press or is chosen; green only
+  for money saved and fresh prices, burnt orange for errors. The photos bring the rest of the color.
+  The search form is a grid of four columns, two on a phone; wide tables scroll sideways on a
+  narrow screen; media queries adjust the headers, form, buttons and flight cards to it.
+- **The header is sticky**: it stays at the top while the page scrolls; on a phone only the menu's
+  row stays. `scroll-padding-top` keeps a field the browser scrolls to from hiding under it.
 - **A chosen button is styled by `[aria-pressed="true"]`**, the same attribute that tells a
   screen reader it's pressed, so the two can't disagree. Button groups have `role="group"` and a
   name, every input a label, and every date-grid cell an `aria-label` with its dates and prices
   (color is never the only signal).
-- **Text contrast meets WCAG AA (4.5:1)**: green text and the search button use `--green-dark`
-  (`--green` is 3.3:1 on white), and the hero's gradient is dark enough for white text across it.
+- **Text contrast meets WCAG AA (4.5:1)**, the search button's white on `--accent` included
+  (11:1).
+  On the search page's photo a dark layer does that for the white text; check the contrast again
+  after changing the photo, on narrow screens too.
 - A failed search's message has `role="alert"`, so a screen reader announces it.
 - The component tests find elements by role and name, the way a screen reader does, so a missing
   label breaks a test.
@@ -198,7 +248,3 @@ machine. How both kinds are set up: [testing.md](testing.md).
 ## Known limitations
 
 - **No error boundary**: an error thrown while rendering blanks the whole page.
-- **History numbers shift**: the list is numbered within the latest 20, so after more searches a
-  search's number changes (its link, by id, doesn't).
-- **A saved search with no ranking can't say why**: over budget and missing data both save an
-  empty ranking, and the message names both.

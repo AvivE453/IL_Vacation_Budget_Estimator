@@ -83,5 +83,4 @@ def _from_collected(row):
         "return_minutes": None,
         "price_usd": float(row["price_amount_usd"]),
         "price_seen_on": row["price_seen_on"],
-        "booking_url": None,
     }

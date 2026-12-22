@@ -152,7 +152,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SearchSummary"
+                    "$ref": "#/components/schemas/RecentSearch"
                   },
                   "type": "array",
                   "title": "Response List Searches"
@@ -171,25 +171,22 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/searches/{search_id}": {
-      "get": {
-        "summary": "Get Saved Search",
-        "operationId": "get_saved_search",
-        "parameters": [
-          {
-            "name": "search_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Search Id"
+      },
+      "post": {
+        "summary": "Save Destination Search",
+        "operationId": "save_destination_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DestinationSearchRequest"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -531,6 +528,42 @@
   },
   "components": {
     "schemas": {
+      "CheapestResult": {
+        "properties": {
+          "city_name": {
+            "type": "string",
+            "title": "City Name"
+          },
+          "city_name_he": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Name He",
+            "description": "Hebrew name; null when the seed has none (show city_name)"
+          },
+          "iata_code": {
+            "type": "string",
+            "title": "Iata Code"
+          },
+          "estimated_total_amount": {
+            "type": "number",
+            "title": "Estimated Total Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "city_name",
+          "city_name_he",
+          "iata_code",
+          "estimated_total_amount"
+        ],
+        "title": "CheapestResult"
+      },
       "DailyVolume": {
         "properties": {
           "day": {
@@ -886,6 +919,80 @@
         ],
         "title": "DestinationEstimate"
       },
+      "DestinationSearchRequest": {
+        "properties": {
+          "origin_iata": {
+            "type": "string",
+            "title": "Origin Iata"
+          },
+          "depart_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Depart Date"
+          },
+          "return_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Return Date"
+          },
+          "budget_amount": {
+            "type": "number",
+            "exclusiveMaximum": 100000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Budget Amount"
+          },
+          "budget_currency": {
+            "type": "string",
+            "enum": [
+              "ILS",
+              "USD",
+              "EUR"
+            ],
+            "title": "Budget Currency",
+            "default": "ILS"
+          },
+          "hotel_tier": {
+            "type": "string",
+            "enum": [
+              "budget",
+              "average",
+              "luxury"
+            ],
+            "title": "Hotel Tier",
+            "description": "The tier saved to history; the response always has all three",
+            "default": "average"
+          },
+          "travelers": {
+            "type": "integer",
+            "maximum": 9.0,
+            "minimum": 1.0,
+            "title": "Travelers",
+            "description": "Everyone flying; each needs a seat",
+            "default": 1
+          },
+          "rooms": {
+            "type": "integer",
+            "maximum": 9.0,
+            "minimum": 1.0,
+            "title": "Rooms",
+            "description": "Hotel rooms; a room's price is for two adults (SerpApi's default occupancy)",
+            "default": 1
+          },
+          "destination_id": {
+            "type": "integer",
+            "title": "Destination Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin_iata",
+          "depart_date",
+          "return_date",
+          "budget_amount",
+          "destination_id"
+        ],
+        "title": "DestinationSearchRequest"
+      },
       "ErrorDetail": {
         "properties": {
           "detail": {
@@ -1139,18 +1246,6 @@
             ],
             "title": "Price Seen On",
             "description": "The day a real Aviasales search saw this price; null when a live answer didn't say"
-          },
-          "booking_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Booking Url",
-            "description": "Search for this flight on Aviasales; null for collected data"
           }
         },
         "type": "object",
@@ -1167,8 +1262,7 @@
           "outbound_minutes",
           "return_minutes",
           "price_amount",
-          "price_seen_on",
-          "booking_url"
+          "price_seen_on"
         ],
         "title": "FlightOption"
       },
@@ -1308,72 +1402,7 @@
         ],
         "title": "Origin"
       },
-      "SavedResult": {
-        "properties": {
-          "cost_rank": {
-            "type": "integer",
-            "title": "Cost Rank"
-          },
-          "destination_id": {
-            "type": "integer",
-            "title": "Destination Id"
-          },
-          "city_name": {
-            "type": "string",
-            "title": "City Name"
-          },
-          "city_name_he": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "City Name He",
-            "description": "Hebrew name; null when the seed has none (show city_name)"
-          },
-          "airline_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Airline Code"
-          },
-          "airline_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Airline Name"
-          },
-          "estimated_total_amount": {
-            "type": "number",
-            "title": "Estimated Total Amount"
-          }
-        },
-        "type": "object",
-        "required": [
-          "cost_rank",
-          "destination_id",
-          "city_name",
-          "city_name_he",
-          "airline_code",
-          "airline_name",
-          "estimated_total_amount"
-        ],
-        "title": "SavedResult"
-      },
-      "SavedSearch": {
+      "RecentSearch": {
         "properties": {
           "search_id": {
             "type": "integer",
@@ -1423,30 +1452,36 @@
             "format": "date-time",
             "title": "Created At"
           },
-          "exact_dates_only": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exact Dates Only",
-            "description": "null for searches saved before this was recorded"
-          },
           "currency": {
             "type": "string",
             "title": "Currency",
             "description": "Amounts are in the search's budget currency, or USD if it has no rate"
           },
-          "results": {
-            "items": {
-              "$ref": "#/components/schemas/SavedResult"
-            },
-            "type": "array",
-            "title": "Results",
-            "description": "Empty when no destination fit the budget, none had both a flight and a hotel price, or the currency had no rate"
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Destination"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one searched; null for a search of every destination"
+          },
+          "result_count": {
+            "type": "integer",
+            "title": "Result Count"
+          },
+          "cheapest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheapestResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when no results were saved; one destination's never are"
           }
         },
         "type": "object",
@@ -1461,77 +1496,25 @@
           "travelers",
           "rooms",
           "created_at",
-          "exact_dates_only",
           "currency",
-          "results"
+          "destination",
+          "result_count",
+          "cheapest"
         ],
-        "title": "SavedSearch"
+        "title": "RecentSearch"
       },
-      "SearchSummary": {
+      "SavedSearch": {
         "properties": {
           "search_id": {
             "type": "integer",
             "title": "Search Id"
-          },
-          "origin_iata": {
-            "type": "string",
-            "title": "Origin Iata"
-          },
-          "depart_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Depart Date"
-          },
-          "return_date": {
-            "type": "string",
-            "format": "date",
-            "title": "Return Date"
-          },
-          "budget_amount": {
-            "type": "number",
-            "title": "Budget Amount"
-          },
-          "budget_currency": {
-            "type": "string",
-            "title": "Budget Currency"
-          },
-          "hotel_tier": {
-            "type": "string",
-            "enum": [
-              "budget",
-              "average",
-              "luxury"
-            ],
-            "title": "Hotel Tier"
-          },
-          "travelers": {
-            "type": "integer",
-            "title": "Travelers"
-          },
-          "rooms": {
-            "type": "integer",
-            "title": "Rooms"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
           }
         },
         "type": "object",
         "required": [
-          "search_id",
-          "origin_iata",
-          "depart_date",
-          "return_date",
-          "budget_amount",
-          "budget_currency",
-          "hotel_tier",
-          "travelers",
-          "rooms",
-          "created_at"
+          "search_id"
         ],
-        "title": "SearchSummary"
+        "title": "SavedSearch"
       },
       "TierEstimate": {
         "properties": {

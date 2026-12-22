@@ -95,8 +95,8 @@ flight call: it answers `None` (a failure, so the fallback is the default path) 
 `live["options"]`, and it switches live search on whatever `.env` says.
 
 **Statement counts.** `CountingCursor` counts `execute` calls, and two tests check that an
-estimate and a saved search take the same number of statements for one destination as for three,
-so a query inside a loop fails a test.
+estimate takes the same number of statements for one destination as for three, and the history for
+one search as for two, so a query inside a loop fails a test.
 
 ## The API contract
 
@@ -142,7 +142,7 @@ a relative URL.
 | `api/client.test.ts` | `unwrap` (including an empty error body), `validationMessages`, `shouldRetry` |
 | `pages/SearchPage.test.tsx` | The form, what it sends, the results and their empty cases, 422 and failed searches |
 | `pages/DestinationPage.test.tsx` | Live and collected flights, the date grid, the URL, 404 |
-| `pages/HistoryPage.test.tsx` | The history list and a saved search |
+| `pages/HistoryPage.test.tsx` | The history list, and running a past search again |
 | `pages/DataQualityPage.test.tsx` | Coverage and gaps; a busy API retried, then reported |
 
 ## End-to-end tests: Playwright
@@ -165,8 +165,9 @@ doesn't ship for Ubuntu 20.04 (the dev machine).
 The fixed data: ILS at 0.25 USD, Barcelona ($300 a seat, $100 a night) and Rome ($250, $120), and
 three more Barcelona flights on nearby dates for the date grid. Prices are seen two days before
 the run, since a price is always seen in the past. [e2e/app.spec.ts](../frontend/e2e/app.spec.ts)
-has three tests, with the expected totals worked out in comments: a search ranked, saved and
-found in the history; a destination's view on collected data, its age tag, and a date picked
+has five tests, with the expected totals worked out in comments: a search ranked, saved and
+found in the history; a click on a result's photo opening its trip; Back
+returning to the same place in the results; a destination's view on collected data, its age tag, and a date picked
 from its grid; the data-quality page with a destination that has no data.
 
 The Python files live in `tests/` because they import the project's Python code (the factories,

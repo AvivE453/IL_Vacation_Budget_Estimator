@@ -12,7 +12,8 @@ hand-curated `destinations` table maps both to one internal id, and every query 
 through it.
 
 **Live:** https://d2r41mkrvtiz2x.cloudfront.net (Hebrew interface; AWS Lambda + CloudFront, the
-database on Neon).
+database on Neon). What has been collected, per destination and per day:
+[/data-quality](https://d2r41mkrvtiz2x.cloudfront.net/data-quality).
 
 **Stack:** Python 3.12, FastAPI, Pydantic, PostgreSQL 16 (raw SQL, no ORM), React 19 + TypeScript,
 TanStack Query, AWS (Lambda, API Gateway, CloudFront, S3, EventBridge Scheduler, CloudWatch),
