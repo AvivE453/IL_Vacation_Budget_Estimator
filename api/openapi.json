@@ -1139,18 +1139,6 @@
             ],
             "title": "Price Seen On",
             "description": "The day a real Aviasales search saw this price; null when a live answer didn't say"
-          },
-          "booking_url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Booking Url",
-            "description": "Search for this flight on Aviasales; null for collected data"
           }
         },
         "type": "object",
@@ -1167,8 +1155,7 @@
           "outbound_minutes",
           "return_minutes",
           "price_amount",
-          "price_seen_on",
-          "booking_url"
+          "price_seen_on"
         ],
         "title": "FlightOption"
       },

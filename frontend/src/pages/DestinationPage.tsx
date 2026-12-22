@@ -28,14 +28,24 @@ type Currency = Schemas["EstimateRequest"]["budget_currency"] & string;
 // The cheapest ones: a live search can bring over 20, which would push the date grid far down.
 const FLIGHTS_SHOWN_FIRST = 5;
 
-// What the live search for the exact dates did. "empty" is the common case:
-// its cache only holds dates people have searched - not a failure.
-const LIVE_STATUS: Record<Schemas["Trip"]["live_status"], string> = {
-  found: "מחירים עדכניים לתאריכים המדויקים.",
-  empty: "לא נמצאו מחירים לתאריכים המדויקים האלה.",
-  failed: "החיפוש העדכני נכשל.",
-  off: "החיפוש העדכני כבוי.",
-};
+// Where the flights shown come from. An empty live search isn't mentioned: it's the common case,
+// and next to a collected flight for these very dates it reads as "no flights".
+function flightsNote(trip: Schemas["Trip"]): string {
+  if (trip.source === "live") {
+    return "מחירים עדכניים לתאריכים המדויקים.";
+  }
+  const liveProblem = { failed: "החיפוש העדכני נכשל. ", off: "החיפוש העדכני כבוי. ", empty: "", found: "" }[
+    trip.live_status
+  ];
+  if (trip.source === "collected" && trip.exact_dates) {
+    return `${liveProblem}המחיר לתאריכים שלך נאסף בחיפוש קודם, וייתכן שהשתנה מאז.`;
+  }
+  const notFound =
+    trip.source === null
+      ? "לא מצאנו טיסות בתאריכים שלך או עד 4 ימים מהם."
+      : `לא מצאנו טיסות בתאריכים שלך. מוצגות טיסות בתאריכים הקרובים: ${formatDate(trip.flight_out_date!)} – ${formatDate(trip.flight_return_date!)}.`;
+  return `${liveProblem}${notFound} התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים.`;
+}
 
 // One destination on the user's dates: every flight option (live when
 // Travelpayouts answers), the city's hotel prices, and the flexible-dates grid.
@@ -109,17 +119,26 @@ export default function DestinationPage() {
   const partyCost = (flightPrice: number) => flightPrice * query.travelers + (hotel?.total_amount ?? 0);
   const roomNote = crowdedRoomNote(query.travelers, query.rooms);
   const requestedNights = nightsBetween(query.depart_date, query.return_date);
-  const flightSearchUrl = (depart: string, back: string) =>
-    aviasalesUrl({
-      origin: query.origin_iata,
-      destination: t.destination.iata_code,
-      depart,
-      back,
-      travelers: query.travelers,
-    });
-  // The hotel is priced for the flights found, which may be a few days off the requested dates.
+  // All the flights found share one pair of dates, which may be a few days off the requested ones.
+  // The hotel is priced for it too, so both searches use it.
   const checkIn = t.flight_out_date ?? query.depart_date;
   const checkOut = t.flight_return_date ?? query.return_date;
+  const flightSearchLink = (
+    <a
+      className="btn"
+      href={aviasalesUrl({
+        origin: query.origin_iata,
+        destination: t.destination.iata_code,
+        depart: checkIn,
+        back: checkOut,
+        travelers: query.travelers,
+      })}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      לחיפוש טיסה ב-Aviasales ↗
+    </a>
+  );
   const cheapestFlight = t.flights.length > 0 ? Math.min(...t.flights.map((f) => f.price_amount)) : null;
 
   return (
@@ -168,19 +187,10 @@ export default function DestinationPage() {
             </div>
           </div>
         ) : (
-          <p>
-            {hotel === null
-              ? `אין לנו מחיר למלון ${TIER_NAMES[tier]} בעיר הזו.`
-              : "אין טיסות בתאריכים האלה או עד 4 ימים מהם."}
-          </p>
+          hotel === null && <p>אין לנו מחיר למלון {TIER_NAMES[tier]} בעיר הזו.</p>
         )}
         <p className="note">
-          {LIVE_STATUS[t.live_status]}
-          {t.source === "collected" &&
-            (t.exact_dates
-              ? " מוצגים מחירים שנאספו לתאריכים האלה."
-              : ` מוצגים מחירים שנאספו לתאריכים הקרובים: ${formatDate(t.flight_out_date!)} – ${formatDate(t.flight_return_date!)}.`)}
-          {t.live_status !== "found" && " התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים."}{" "}
+          {flightsNote(t)}{" "}
           <AgeTag label="מחירי המלון עודכנו" days={t.hotel.price_age_days} staleAfter={HOTEL_STALE_AFTER_DAYS} />
         </p>
         {roomNote && <p className="note">{roomNote}</p>}
@@ -206,21 +216,7 @@ export default function DestinationPage() {
           >
             לחיפוש מלון ב{cityName(t.destination)} ↗
           </a>
-          {t.flights.length === 0 && (
-            <a
-              className="btn"
-              href={flightSearchUrl(query.depart_date, query.return_date)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              לחיפוש טיסה ב-Aviasales ↗
-            </a>
-          )}
-          {/* The dates come before the English name: right after it they'd join its left-to-right run. */}
-          <span className="note">
-            המלונות לתאריכים {formatDate(checkIn)} – {formatDate(checkOut)}, באתר Google Hotels. את מספר האורחים בוחרים
-            שם.
-          </span>
+          {t.flights.length === 0 && flightSearchLink}
         </div>
       </div>
 
@@ -233,26 +229,23 @@ export default function DestinationPage() {
           </label>
           <p className="note">
             המחירים להלוך-חזור, בלי מזוודה. השעות הן שעות היציאה.
-            {t.source === "collected" && " במחירים שנאספו אין פרטים על משך הטיסה."}
           </p>
           {/* role: Safari drops a list's own when its bullets are hidden. */}
           <ul className="flight-list" role="list" aria-label="טיסות">
             {shownFlights.map((f, index) => (
               // No id of its own: two options can share airline, times and price.
-              <FlightCard
-                key={index}
-                flight={f}
-                currency={t.currency}
-                searchUrl={flightSearchUrl(f.depart_date, f.return_date)}
-              />
+              <FlightCard key={index} flight={f} currency={t.currency} />
             ))}
           </ul>
-          {shownFlights.length < flights.length && (
-            <button type="button" className="btn" onClick={() => setShowAll(true)}>
-              הצגת כל {flights.length} הטיסות
-            </button>
-          )}
           {flights.length === 0 && <p>אין טיסות ישירות בין האפשרויות האלה.</p>}
+          <div className="search-links">
+            {shownFlights.length < flights.length && (
+              <button type="button" className="btn" onClick={() => setShowAll(true)}>
+                הצגת כל {flights.length} הטיסות
+              </button>
+            )}
+            {flightSearchLink}
+          </div>
         </section>
       )}
 

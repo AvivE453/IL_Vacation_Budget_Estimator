@@ -476,7 +476,6 @@ def live_option(price, **overrides):
         "return_minutes": 420,
         "price_usd": price,
         "price_seen_on": datetime.date(2030, 5, 20),
-        "booking_url": "https://www.aviasales.com/search/x",
         **overrides,
     }
 
@@ -508,7 +507,6 @@ def test_trip_shows_live_options_with_hotel_prices(client, cur, live):
         "return_minutes": 420,
         "price_amount": 704.0,  # $176 at 0.25 USD per ILS
         "price_seen_on": "2030-05-20",
-        "booking_url": "https://www.aviasales.com/search/x",
     }
     assert body["flights"][1]["airline_name"] is None  # code not in the airlines table
     assert body["hotel"] == {
@@ -549,7 +547,7 @@ def test_trip_falls_back_to_the_nearest_collected_dates(client, cur, live, live_
     assert [(f["airline_code"], f["price_amount"]) for f in body["flights"]] == [("W4", 250.0), ("IZ", 280.0)]
     w4 = body["flights"][0]
     assert (w4["outbound_stops"], w4["return_stops"]) == (1, 0)
-    assert [w4[k] for k in ("outbound_minutes", "return_minutes", "booking_url")] == [None] * 3
+    assert [w4[k] for k in ("outbound_minutes", "return_minutes")] == [None] * 2
     assert body["hotel"]["nights"] == 6
 
 

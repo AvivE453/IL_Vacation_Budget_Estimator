@@ -210,7 +210,7 @@ shown in the search's currency at today's rate.
    never sees. The duplicate rule makes viewing the same trip again add nothing.
 4. **Falls back to the collected data** when there's no live option: the flights on the nearest
    date pair, by the same choice as the ranking, so its pick comes first. Collected flights have
-   no duration or booking link.
+   no duration.
 5. **Prices the hotel** for each tier, for the nights of the flight found.
 
 `GET /destinations/{id}/date-grid` uses the same flight choice with a 3-day window on each date:

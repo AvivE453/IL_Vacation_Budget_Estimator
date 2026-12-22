@@ -844,11 +844,6 @@ tbody tr:hover {
   gap: 0.25rem;
 }
 
-.flight-price a {
-  color: var(--blue);
-  font-size: 0.9rem;
-}
-
 /* Too narrow for three columns: the legs go under the airline and the price. */
 @media (max-width: 800px) {
   .flight-card {

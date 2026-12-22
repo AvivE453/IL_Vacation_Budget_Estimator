@@ -459,11 +459,6 @@ export interface components {
              * @description The day a real Aviasales search saw this price; null when a live answer didn't say
              */
             price_seen_on: string | null;
-            /**
-             * Booking Url
-             * @description Search for this flight on Aviasales; null for collected data
-             */
-            booking_url: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

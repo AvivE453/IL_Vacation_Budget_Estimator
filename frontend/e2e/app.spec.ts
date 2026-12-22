@@ -43,7 +43,7 @@ test("a destination's view falls back to collected data and its date grid picks 
 
   await expect(page.getByRole("heading", { name: "ברצלונה, ספרד" })).toBeVisible();
   // Live search is off in these tests, so the view says so and uses the collected price.
-  await expect(page.getByText(/החיפוש העדכני כבוי. מוצגים מחירים שנאספו לתאריכים האלה./)).toBeVisible();
+  await expect(page.getByText(/החיפוש העדכני כבוי. המחיר לתאריכים שלך נאסף בחיפוש קודם/)).toBeVisible();
   // The summary for the couple: 2 x $300 + 7 x $100 = $1300 = 5200 ILS.
   await expect(page.getByText("5,200 ₪", { exact: true })).toBeVisible();
   await expect(page.getByText("2,600 ₪ לאדם")).toBeVisible();

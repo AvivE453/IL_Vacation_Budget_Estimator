@@ -42,7 +42,7 @@ function flightCards() {
   return within(screen.getByRole("list", { name: "טיסות" })).getAllByRole("listitem");
 }
 
-test("shows every live option with its dates, the hotel, and booking links", async () => {
+test("shows every live option with its dates, the hotel, and one flight search", async () => {
   answer(trip());
   renderApp(TRIP_URL);
 
@@ -60,9 +60,10 @@ test("shows every live option with its dates, the hotel, and booking links", asy
   expect(first).toHaveTextContent("1,460 ₪ לאדם");
   expect(first).toHaveTextContent("נראה לפני 6 ימים");
   expect(second).toHaveTextContent("הלוךש׳ 7.11, 15:55עצירה אחת · 4:50 שעות");
-  expect(within(first).getByRole("link", { name: /לחיפוש ב-Aviasales/ })).toHaveAttribute(
+  // One search for all of them: they share their dates.
+  expect(screen.getByRole("link", { name: /Aviasales/ })).toHaveAttribute(
     "href",
-    "https://www.aviasales.com/search/TLV0711PAR14111?search_date=06102026",
+    "https://www.aviasales.com/search/TLV0711PAR14111",
   );
 });
 
@@ -129,20 +130,20 @@ test("an unknown tier in the URL falls back to the average hotel", async () => {
   expect(screen.getByRole("button", { name: "מלון ממוצע" })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("when the live search has nothing for these dates, it says so and which collected dates it shows", async () => {
+test("flights on other dates than asked for are shown with their dates", async () => {
   answer(
     trip({
       source: "collected",
       live_status: "empty",
       exact_dates: false,
       flight_out_date: "2026-11-08",
-      flights: [flight({ return_stops: null, outbound_minutes: null, return_minutes: null, booking_url: null })],
+      flights: [flight({ return_stops: null, outbound_minutes: null, return_minutes: null })],
     }),
   );
   renderApp(TRIP_URL);
 
-  const note = await screen.findByText(/לא נמצאו מחירים לתאריכים המדויקים האלה/);
-  expect(note).toHaveTextContent("מוצגים מחירים שנאספו לתאריכים הקרובים: 8.11.2026 – 14.11.2026.");
+  const note = await screen.findByText(/^לא מצאנו טיסות בתאריכים שלך\./);
+  expect(note).toHaveTextContent("מוצגות טיסות בתאריכים הקרובים: 8.11.2026 – 14.11.2026.");
   expect(note).toHaveTextContent("התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים.");
   expect(note).not.toHaveTextContent("נכשל"); // an empty answer isn't a failure
   // No durations on collected prices, and no return stops on ones stored before 2026-10-17.
@@ -151,7 +152,7 @@ test("when the live search has nothing for these dates, it says so and which col
   expect(back).toHaveTextContent(/^חזורש׳ 14.11, 09:00$/);
 });
 
-test("a collected flight links to a search for its own dates and the whole party", async () => {
+test("the flight and hotel searches are for the dates of the flights found, and the whole party", async () => {
   answer(
     trip({
       source: "collected",
@@ -159,13 +160,13 @@ test("a collected flight links to a search for its own dates and the whole party
       exact_dates: false,
       flight_out_date: "2026-11-08",
       flight_return_date: "2026-11-15",
-      flights: [flight({ depart_date: "2026-11-08", return_date: "2026-11-15", booking_url: null })],
+      flights: [flight({ depart_date: "2026-11-08", return_date: "2026-11-15" })],
     }),
   );
   renderApp(TRIP_URL + "&travelers=3&rooms=2");
   await screen.findByRole("heading", { name: "פריז, צרפת" });
 
-  expect(within(flightCards()[0]).getByRole("link", { name: /Aviasales/ })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /Aviasales/ })).toHaveAttribute(
     "href",
     "https://www.aviasales.com/search/TLV0811PAR15113",
   );
@@ -174,8 +175,6 @@ test("a collected flight links to a search for its own dates and the whole party
   expect(new URL(hotelLink.getAttribute("href")!).searchParams.get("q")).toBe(
     "hotels in Paris, France from 2026-11-08 to 2026-11-15",
   );
-  expect(screen.getByText(/המלונות לתאריכים 8.11.2026 – 15.11.2026/)).toBeVisible();
-  expect(screen.queryByRole("link", { name: /לחיפוש טיסה/ })).not.toBeInTheDocument();
 });
 
 test("with no flights at all, it links to a flight and a hotel search for the requested dates", async () => {
@@ -200,6 +199,8 @@ test("with no flights at all, it links to a flight and a hotel search for the re
   expect(hotelUrl.origin + hotelUrl.pathname).toBe("https://www.google.com/travel/search");
   expect(hotelUrl.searchParams.get("q")).toBe(`hotels in Paris, France from ${DEPART} to ${RETURN}`);
   expect(hotelUrl.searchParams.get("curr")).toBe("EUR");
+  const note = screen.getByText(/^לא מצאנו טיסות בתאריכים שלך או עד 4 ימים מהם\./);
+  expect(note).toHaveTextContent("התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים.");
 });
 
 test.each([
@@ -210,7 +211,16 @@ test.each([
   renderApp(TRIP_URL);
 
   const note = await screen.findByText(new RegExp(sentence));
-  expect(note).toHaveTextContent(`${sentence} מוצגים מחירים שנאספו לתאריכים האלה.`);
+  expect(note).toHaveTextContent(`${sentence} המחיר לתאריכים שלך נאסף בחיפוש קודם, וייתכן שהשתנה מאז.`);
+});
+
+test("a collected flight for the exact dates isn't introduced as nothing found", async () => {
+  answer(trip({ source: "collected", live_status: "empty", exact_dates: true }));
+  renderApp(TRIP_URL);
+
+  const note = await screen.findByText(/^המחיר לתאריכים שלך נאסף בחיפוש קודם, וייתכן שהשתנה מאז\./);
+  expect(note).not.toHaveTextContent("לא מצאנו");
+  expect(note).not.toHaveTextContent("מפת החום");
 });
 
 test("live prices for the exact dates don't point to the date grid", async () => {

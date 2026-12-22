@@ -18,8 +18,6 @@ from etl.collectors.flights_collector import PRICES_URL, RESULTS_PER_CALL, price
 from etl.common.config import LIVE_FLIGHT_SEARCH, TRAVELPAYOUTS_MARKER, TRAVELPAYOUTS_TOKEN
 
 LIVE_TIMEOUT_SECONDS = 5
-# The API returns each option's search link as a path on this site.
-AVIASALES_URL = "https://www.aviasales.com"
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +71,6 @@ def _parse(result):
         raise ValueError(f"non-positive price {price}")
     departure_at = datetime.datetime.fromisoformat(result["departure_at"])
     return_at = datetime.datetime.fromisoformat(result["return_at"])
-    link = result.get("link")
     return {
         "depart_date": departure_at.date(),
         "return_date": return_at.date(),
@@ -88,6 +85,5 @@ def _parse(result):
         "outbound_minutes": result.get("duration_to"),
         "return_minutes": result.get("duration_back"),
         "price_usd": price,
-        "price_seen_on": price_seen_on(link),
-        "booking_url": AVIASALES_URL + link if link else None,
+        "price_seen_on": price_seen_on(result.get("link")),
     }

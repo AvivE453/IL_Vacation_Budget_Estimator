@@ -159,14 +159,15 @@ which returns to where the page was scrolled: the results are in the cache, so t
 
 - **[DestinationPage](../frontend/src/pages/DestinationPage.tsx)**: a header with
   the city's photo beside the text (above it on a phone), a summary (the cheapest
-  flight for the whole party plus the hotel for the chosen tier), what the live search did
-  (`live_status`: `found`, `empty`, `failed` or `off`), the tier buttons, and a
+  flight for the whole party plus the hotel for the chosen tier), where the
+  flights come from (live, collected for these dates, collected for the nearest ones, or none; a live
+  search that failed or is off is mentioned, an empty one isn't), the tier buttons, and a
   [card](../frontend/src/components/FlightCard.tsx) per flight option (the five cheapest, and a button
   for the rest), with a "direct flights only" filter. The summary always uses the cheapest flight, filter or not.
 - **Search links** ([links.ts](../frontend/src/links.ts)), since nothing is booked here: a hotel
-  search on Google Hotels for the nights of the flights found, and a flight search on Aviasales. A
-  live flight keeps the link Travelpayouts returned (one passenger); a collected one, and a trip with
-  no flights, get a link built from the route, dates and number of travelers. Google documents no link
+  search on Google Hotels for the nights of the flights found, and a flight search on Aviasales,
+  one for the whole list, since its flights share their dates. With no flights, both are for the
+  requested dates. Google documents no link
   format: the dates go in the search text, and the number of guests can't be passed.
 - **[DateGrid](../frontend/src/components/DateGrid.tsx)**: departure dates down the side, return
   dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, colored

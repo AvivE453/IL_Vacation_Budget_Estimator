@@ -77,7 +77,6 @@ export function flight(overrides: Partial<Schemas["FlightOption"]> = {}): Schema
     return_minutes: 255,
     price_amount: 1460,
     price_seen_on: "2026-10-06",
-    booking_url: "https://www.aviasales.com/search/TLV0711PAR14111?search_date=06102026",
     ...overrides,
   };
 }

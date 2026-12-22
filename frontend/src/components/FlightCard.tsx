@@ -16,14 +16,7 @@ function Leg({ name, date, time, stopCount, minutes }: LegProps) {
   );
 }
 
-type Props = {
-  flight: Schemas["FlightOption"];
-  currency: string;
-  // Used when the flight has no link of its own: collected prices don't.
-  searchUrl: string;
-};
-
-export default function FlightCard({ flight, currency, searchUrl }: Props) {
+export default function FlightCard({ flight, currency }: { flight: Schemas["FlightOption"]; currency: string }) {
   return (
     <li className="flight-card">
       <div className="flight-airline">
@@ -55,9 +48,6 @@ export default function FlightCard({ flight, currency, searchUrl }: Props) {
           days={flight.price_seen_on === null ? null : daysSince(flight.price_seen_on)}
           staleAfter={FLIGHT_STALE_AFTER_DAYS}
         />
-        <a href={flight.booking_url ?? searchUrl} target="_blank" rel="noopener noreferrer">
-          לחיפוש ב-Aviasales ↗
-        </a>
       </div>
     </li>
   );

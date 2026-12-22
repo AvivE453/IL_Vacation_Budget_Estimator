@@ -73,7 +73,6 @@ def test_parses_every_field(fake_get):
             "return_minutes": 305,
             "price_usd": 176.0,
             "price_seen_on": datetime.date(2026, 10, 4),
-            "booking_url": "https://www.aviasales.com/search/TLV0106BCN08061?t=abc&search_date=04102026&expected_price=176",
         }
     ]
 
