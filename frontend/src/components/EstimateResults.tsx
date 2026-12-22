@@ -103,12 +103,6 @@ export default function EstimateResults({ request, response, tier, onTierChange,
           יותר או מלון חסכוני יותר.
         </p>
       )}
-
-      <p>
-        <Link to={`/history/${response.search_id}`} className="btn">
-          לדירוג השמור של החיפוש
-        </Link>
-      </p>
     </section>
   );
 }

@@ -5,20 +5,17 @@ import type { Schemas } from "../api/client";
 import {
   addDays,
   cityName,
-  countryName,
   type HotelTier,
   nights,
   nightsBetween,
+  placeName,
   rooms as roomsLabel,
   TIER_NAMES,
   TIERS,
   todayIso,
   travelers,
 } from "../format";
-import { FORM_KEY } from "../lastSearch";
-
-type Currency = "ILS" | "USD" | "EUR";
-type Mode = "all" | "destination";
+import { type Currency, FORM_KEY, type FormValues, inTwoWeeks, type Mode, type SavedForm, toRequest } from "../lastSearch";
 
 type Props = {
   origins: Schemas["Origin"][];
@@ -59,24 +56,9 @@ const PARTIES = [
 // Rooms for a party typed by hand: a family of up to four shares one.
 const roomsFor = (travelerCount: number) => Math.max(1, Math.ceil(travelerCount / 4));
 
-// What the inputs hold: always strings, converted to the API's types on submit.
-type FormValues = {
-  origin_iata: string;
-  destination: string; // the typed or picked "City, Country"
-  depart_date: string;
-  return_date: string;
-  budget_amount: string;
-  budget_currency: Currency;
-  hotel_tier: HotelTier;
-  travelers: string;
-  rooms: string;
-};
-
-type SavedForm = { mode: Mode; values: FormValues };
-
 // Two searches in one form: "where can I go?" ranks every destination for the
-// budget (and is saved to history); "a specific destination" opens that
-// destination's view with every flight option.
+// budget; "a specific destination" opens that destination's view with every
+// flight option. Both are saved to history.
 export default function SearchForm({ origins, destinations, isSubmitting, onEstimate, onViewDestination }: Props) {
   // As last submitted, so coming back to the results shows the form that led to them.
   const queryClient = useQueryClient();
@@ -86,7 +68,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
     if (saved) {
       return saved.values;
     }
-    const depart = addDays(todayIso(), 14);
+    const depart = inTwoWeeks();
     return {
       origin_iata: origins[0].iata_code,
       destination: "",
@@ -106,12 +88,13 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
   const tripLength = useRef(nightsBetween(values.depart_date, values.return_date));
   const tripNights = nightsBetween(values.depart_date, values.return_date);
   // Picked in Hebrew ("פריז, צרפת"), but typing the English name finds it too.
-  const hebrewLabel = (d: Schemas["Destination"]) => `${cityName(d)}, ${countryName(d)}`;
   const englishLabel = (d: Schemas["Destination"]) => `${d.city_name}, ${d.country_name}`;
-  const chosen = destinations.find((d) => [hebrewLabel(d), englishLabel(d)].includes(values.destination.trim()));
+  const chosen = destinations.find((d) => [placeName(d), englishLabel(d)].includes(values.destination.trim()));
   const byHebrewName = [...destinations].sort((a, b) => cityName(a).localeCompare(cityName(b), "he"));
 
   const sliderFilled = Math.min(100, (Number(values.budget_amount) / BUDGET_SLIDER[values.budget_currency]) * 100);
+
+  const submitLabel = mode === "all" ? "מצאו לי יעדים" : "הראו את היעד";
 
   // One handler for every input: each one's `name` is the field it updates.
   function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
@@ -134,16 +117,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     queryClient.setQueryData<SavedForm>(FORM_KEY, { mode, values });
-    const request = {
-      origin_iata: values.origin_iata,
-      depart_date: values.depart_date,
-      return_date: values.return_date,
-      budget_amount: Number(values.budget_amount),
-      budget_currency: values.budget_currency,
-      hotel_tier: values.hotel_tier,
-      travelers: Number(values.travelers),
-      rooms: Number(values.rooms),
-    };
+    const request = toRequest(values);
     if (mode === "all") {
       onEstimate(request);
     } else if (chosen) {
@@ -153,6 +127,9 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
 
   return (
     <form className="card" onSubmit={handleSubmit}>
+      {saved?.datesPassed && (
+        <p className="notice">התאריכים של החיפוש עברו. בחרו תאריכים חדשים ולחצו על &quot;{submitLabel}&quot;.</p>
+      )}
       <div className="mode-tabs" role="group" aria-label="סוג החיפוש">
         <button type="button" aria-pressed={mode === "all"} onClick={() => setMode("all")}>
           לאן כדאי לטוס?
@@ -185,7 +162,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
             <datalist id="destination-options">
               {byHebrewName.map((d) => (
                 // The option's text is shown beside its value, and the browser matches typing against both.
-                <option key={d.destination_id} value={hebrewLabel(d)}>
+                <option key={d.destination_id} value={placeName(d)}>
                   {englishLabel(d)}
                 </option>
               ))}
@@ -361,7 +338,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
         </details>
 
         <button type="submit" className="btn btn-go" disabled={isSubmitting}>
-          {isSubmitting ? "מחפשים..." : mode === "all" ? "מצאו לי יעדים" : "הראו את היעד"}
+          {isSubmitting ? "מחפשים..." : submitLabel}
         </button>
       </div>
     </form>

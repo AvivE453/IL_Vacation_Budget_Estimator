@@ -27,12 +27,20 @@ test("an estimate is ranked, saved, and found again in the history", async ({ pa
   await page.getByRole("button", { name: "מלון יוקרתי" }).click();
   await expect(page.getByText(/אין יעדים עם מחיר טיסה ומלון בתקציב שלך/)).toBeVisible();
 
-  await page.getByRole("link", { name: "לדירוג השמור של החיפוש" }).click();
-  await expect(page).toHaveURL(/\/history\/\d+$/);
-  await expect(page.getByRole("table").getByRole("row").nth(1)).toContainText("ברצלונה");
-
   await page.getByRole("link", { name: "החיפושים שלי" }).click();
-  await expect(page.getByRole("table").getByRole("row").nth(1)).toContainText("1.6.20308.6.20308,000 ₪");
+  const search = page.getByRole("article").first();
+  await expect(search).toContainText("1.6.2030 – 8.6.2030");
+  await expect(search).toContainText("2 יעדים בתקציב. הכי זול: ברצלונה, 5,200 ₪");
+
+  // Opening it runs it again and lands on the results, below the form.
+  await search.getByRole("button").click();
+  const results = page.getByRole("heading", { name: "2 יעדים בתקציב שלך" });
+  await expect(results).toBeInViewport();
+  await expect(cards.nth(0)).toContainText("5,200 ₪");
+
+  // Run twice, listed once.
+  await page.getByRole("link", { name: "החיפושים שלי" }).click();
+  await expect(page.getByRole("article").filter({ hasText: "1.6.2030 – 8.6.2030" })).toHaveCount(1);
 });
 
 test("a destination's view falls back to collected data and its date grid picks new dates", async ({ page }) => {
@@ -61,6 +69,15 @@ test("a destination's view falls back to collected data and its date grid picks 
   await expect(page).toHaveURL(/depart_date=2030-06-04&return_date=2030-06-07/);
   await expect(page.getByText(/4.6.2030 – 7.6.2030 \(3 לילות\)/)).toBeVisible();
   await expect(page.getByText("מלון, 3 לילות")).toBeVisible();
+
+  // The search is in the history as it was asked, and opens the same view again.
+  await page.getByRole("link", { name: "החיפושים שלי" }).click();
+  const search = page.getByRole("article").filter({ hasText: "יעד מסוים" });
+  await expect(search).toHaveCount(1);
+  await expect(search).toContainText("ברצלונה, ספרד");
+  await search.getByRole("button").click();
+  await expect(page).toHaveURL(/depart_date=2030-06-01&return_date=2030-06-08/);
+  await expect(page.getByRole("heading", { name: "ברצלונה, ספרד" })).toBeVisible();
 });
 
 test("the data-quality page shows the gaps", async ({ page }) => {
@@ -89,7 +106,8 @@ test("a trip opens at its top, and Back returns to the same place in the results
   const link = page.getByRole("link", { name: "לפרטי הטיול: רומא" });
   // The web font changes the page's height when it arrives: measure after it.
   await page.evaluate(() => document.fonts.ready);
-  await link.scrollIntoViewIfNeeded();
+  // Hovering scrolls to the card and waits for its lift to end; a click on a moving card scrolls again.
+  await link.hover();
   const scrolled = await page.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(500);
 

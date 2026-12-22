@@ -192,9 +192,9 @@ def test_the_budget_is_for_the_whole_party_and_saved_with_it(client, cur):
 
     assert len(couple.json()["tiers"]["average"]["destinations"]) == 1
     assert two_couples.json()["tiers"]["average"]["destinations"] == []
-    saved = client.get(f"/api/v1/searches/{couple.json()['search_id']}").json()
+    saved = {s["search_id"]: s for s in client.get("/api/v1/searches").json()}[couple.json()["search_id"]]
     assert (saved["travelers"], saved["rooms"]) == (2, 1)
-    assert saved["results"][0]["estimated_total_amount"] == 1300
+    assert saved["cheapest"]["estimated_total_amount"] == 1300
 
 
 def test_estimate_shows_how_fresh_each_price_is(client, cur):
@@ -323,17 +323,6 @@ def test_estimate_statement_count_does_not_grow_with_destinations(client, cur, c
     assert with_one == with_three
 
 
-def test_saved_search_statement_count_does_not_grow_with_results(client, cur, counting):
-    add_exchange_rate(cur, "ILS", 0.27)
-    one = add_saved_search(cur, "browser-a", ["BCN"], budget_currency="ILS")
-    three = add_saved_search(cur, "browser-a", ["BCN", "MAD", "FCO"], budget_currency="ILS")
-    as_browser(client, "browser-a")
-
-    assert statements_for(counting, lambda: client.get(f"/api/v1/searches/{one}")) == statements_for(
-        counting, lambda: client.get(f"/api/v1/searches/{three}")
-    )
-
-
 # --- GET /api/v1/searches ----------------------------------------------------
 
 
@@ -342,9 +331,12 @@ def as_browser(client, session_id):
 
 
 def test_search_list_shows_this_browsers_searches_newest_first(client, cur):
-    older = add_saved_search(cur, "browser-a", budget_currency="ILS")
+    add_exchange_rate(cur, "ILS", 0.25)
+    older = add_saved_search(
+        cur, "browser-a", ["BCN", "FCO", "MAD"], budget_currency="ILS", totals_usd=[900, 700, 800]
+    )
     newer = add_saved_search(cur, "browser-a")
-    add_saved_search(cur, "browser-b")
+    add_saved_search(cur, "browser-b", budget_amount=6000)
     # One transaction means one now(), so give the older search an earlier time.
     cur.execute(
         "UPDATE search_queries SET created_at = created_at - interval '1 day' WHERE search_query_id = %s", (older,)
@@ -364,7 +356,69 @@ def test_search_list_shows_this_browsers_searches_newest_first(client, cur):
         "hotel_tier": "average",
         "travelers": 1,
         "rooms": 1,
+        "currency": "ILS",
+        "destination": None,
+        "result_count": 3,
+        "cheapest": {
+            "city_name": "Rome",
+            "city_name_he": "רומא",
+            "iata_code": "FCO",
+            "estimated_total_amount": 2800.0,  # $700 at 0.25 USD per ILS
+        },
     }
+
+
+def test_search_list_includes_a_search_that_saved_nothing(client, cur):
+    add_saved_search(cur, "browser-a", [])
+    as_browser(client, "browser-a")
+
+    [search] = client.get("/api/v1/searches").json()
+
+    assert (search["result_count"], search["cheapest"]) == (0, None)
+
+
+def destination_search(cur, iata_code="BCN", **overrides):
+    cur.execute("SELECT destination_id FROM destinations WHERE iata_code = %s", (iata_code,))
+    return {**search_body(**overrides), "destination_id": cur.fetchone()["destination_id"]}
+
+
+def test_a_search_for_one_destination_is_listed_with_it(client, cur):
+    body = destination_search(cur, budget_currency="EUR", hotel_tier="luxury", travelers=4, rooms=2)
+    response = client.post("/api/v1/searches", json=body)
+
+    assert response.status_code == 201
+    [search] = client.get("/api/v1/searches").json()
+    assert search["search_id"] == response.json()["search_id"]
+    assert search["destination"] == {
+        "destination_id": body["destination_id"],
+        "iata_code": "BCN",
+        "city_name": "Barcelona",
+        "city_name_he": "ברצלונה",
+        "country_name": "Spain",
+        "country_name_he": "ספרד",
+    }
+    assert {k: search[k] for k in search_body()} == {k: body[k] for k in search_body()}
+    assert (search["result_count"], search["cheapest"]) == (0, None)
+
+
+@pytest.mark.parametrize("change, status", [
+    ({"destination_id": 0}, 404), ({"origin_iata": "XXX"}, 422), ({"rooms": 5}, 422),
+])
+def test_a_search_for_one_destination_that_makes_no_sense_is_not_saved(client, cur, change, status):
+    response = client.post("/api/v1/searches", json={**destination_search(cur, travelers=2), **change})
+
+    assert response.status_code == status
+    assert client.get("/api/v1/searches").json() == []
+
+
+def test_search_list_statement_count_does_not_grow_with_searches(client, cur, counting):
+    add_exchange_rate(cur, "ILS", 0.25)
+    as_browser(client, "browser-a")
+    add_saved_search(cur, "browser-a", budget_currency="ILS")
+    with_one = statements_for(counting, lambda: client.get("/api/v1/searches"))
+    add_saved_search(cur, "browser-a", budget_currency="ILS", budget_amount=6000)
+
+    assert statements_for(counting, lambda: client.get("/api/v1/searches")) == with_one
 
 
 def test_new_browser_has_no_searches_and_gets_a_session(client):
@@ -387,54 +441,49 @@ def test_session_cookie_is_secure_only_when_configured(client, monkeypatch, secu
     assert "httponly" in attributes
 
 
-def test_saved_search_is_shown_in_its_budget_currency(client, cur):
-    add_exchange_rate(cur, "ILS", 0.25)
-    search_id = add_saved_search(cur, "browser-a", ["BCN"], budget_currency="ILS")
+def test_search_list_without_a_rate_is_in_usd(client, cur):
+    add_saved_search(cur, "browser-a", ["BCN"], budget_currency="GBP")
     as_browser(client, "browser-a")
 
-    body = client.get(f"/api/v1/searches/{search_id}").json()
+    [search] = client.get("/api/v1/searches").json()
 
-    assert body["search_id"] == search_id
-    assert body["currency"] == "ILS"
-    assert body["exact_dates_only"] is None  # not recorded by the factory
-    assert body["results"] == [
-        {
-            "cost_rank": 1,
-            "destination_id": body["results"][0]["destination_id"],
-            "city_name": "Barcelona",
-            "city_name_he": "ברצלונה",
-            "airline_code": None,
-            "airline_name": None,
-            "estimated_total_amount": 4000.0,  # $1000 at 0.25 USD per ILS
-        }
+    assert (search["currency"], search["cheapest"]["estimated_total_amount"]) == ("USD", 1000.0)
+
+
+def test_a_search_run_again_is_listed_once_as_last_run(client, cur):
+    first_run = add_saved_search(cur, "browser-a", totals_usd=[900])
+    cur.execute("UPDATE search_queries SET created_at = created_at - interval '2 days'")
+    other_budget = add_saved_search(cur, "browser-a", budget_amount=6000)
+    cur.execute(
+        "UPDATE search_queries SET created_at = created_at - interval '1 day' WHERE search_query_id = %s",
+        (other_budget,),
+    )
+    last_run = add_saved_search(cur, "browser-a", totals_usd=[700])
+    as_browser(client, "browser-a")
+
+    searches = client.get("/api/v1/searches").json()
+
+    assert first_run not in [s["search_id"] for s in searches]
+    assert [(s["search_id"], s["cheapest"]["estimated_total_amount"]) for s in searches] == [
+        (last_run, 700.0),
+        (other_budget, 1000.0),
     ]
 
 
-def test_search_with_no_saved_results_is_found(client, cur):
-    search_id = add_saved_search(cur, "browser-a", [])
+# Any one of them makes it a different search.
+@pytest.mark.parametrize("change", [
+    "origin_iata = 'BCN'", "depart_date = depart_date - 1", "return_date = return_date + 1",
+    "budget_amount = 6000", "budget_currency = 'EUR'", "hotel_tier = 'luxury'", "travelers = 3", "rooms = 2",
+    "destination_id = (SELECT destination_id FROM destinations WHERE iata_code = 'BCN')",
+])
+def test_searches_that_differ_are_listed_apart(client, cur, change):
+    add_saved_search(cur, "browser-a")
+    other = add_saved_search(cur, "browser-a")
+    cur.execute("UPDATE search_queries SET travelers = 2")  # leaves room for a second room
+    cur.execute(f"UPDATE search_queries SET {change} WHERE search_query_id = %s", (other,))
     as_browser(client, "browser-a")
 
-    response = client.get(f"/api/v1/searches/{search_id}")
-
-    assert response.status_code == 200
-    assert response.json()["results"] == []
-
-
-def test_another_browsers_search_is_not_found(client, cur):
-    search_id = add_saved_search(cur, "browser-a")
-    as_browser(client, "browser-b")
-
-    assert client.get(f"/api/v1/searches/{search_id}").status_code == 404
-
-
-def test_saved_search_without_a_rate_is_shown_in_usd(client, cur):
-    search_id = add_saved_search(cur, "browser-a", ["BCN"], budget_currency="GBP")
-    as_browser(client, "browser-a")
-
-    body = client.get(f"/api/v1/searches/{search_id}").json()
-
-    assert body["currency"] == "USD"
-    assert body["results"][0]["estimated_total_amount"] == 1000.0
+    assert len(client.get("/api/v1/searches").json()) == 2
 
 
 # --- GET /api/v1/destinations ------------------------------------------------

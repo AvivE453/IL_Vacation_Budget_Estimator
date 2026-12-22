@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -191,7 +191,6 @@ test("each result is a card, cheapest first, with its country and what is left o
   expect(cards[1]).toHaveTextContent("איטליה");
   expect(cards[1]).toHaveTextContent("3,900 ₪");
   expect(cards[1]).toHaveTextContent("נחסכו 4,100 ₪ מהתקציב");
-  expect(screen.getByRole("link", { name: "לדירוג השמור של החיפוש" })).toHaveAttribute("href", "/history/41");
 });
 
 test("switching hotel tier is instant, with no new request", async () => {
@@ -222,10 +221,7 @@ test("a new search starts on its own hotel tier, not the one picked for the last
   answerEstimate(estimateResponse({ search_id: 42 }));
   await search(user);
 
-  await waitFor(() =>
-    expect(screen.getByRole("link", { name: "לדירוג השמור של החיפוש" })).toHaveAttribute("href", "/history/42"),
-  );
-  expect(screen.getByRole("button", { name: "מלון ממוצע", pressed: true })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "מלון ממוצע", pressed: true })).toBeVisible();
 });
 
 test("coming back from a destination finds the form, the results and the chosen tier, with no new request", async () => {
@@ -336,7 +332,12 @@ test("a failed search says so", async () => {
 test("a specific destination opens its view instead of ranking every one", async () => {
   const sent = answerEstimate(estimateResponse());
   const tripQueries: URLSearchParams[] = [];
+  const saved: unknown[] = [];
   server.use(
+    http.post("/api/v1/searches", async ({ request }) => {
+      saved.push(await request.json());
+      return HttpResponse.json({ search_id: 42 }, { status: 201 });
+    }),
     http.get("/api/v1/destinations/:id/trip", ({ request, params }) => {
       tripQueries.push(new URL(request.url).searchParams);
       return HttpResponse.json(
@@ -369,7 +370,20 @@ test("a specific destination opens its view instead of ranking every one", async
     travelers: "2",
     rooms: "1",
   });
-  expect(sent).toEqual([]); // a destination view isn't saved to history
+  expect(sent).toEqual([]); // not an estimate of every destination
+  expect(saved).toEqual([
+    {
+      origin_iata: "TLV",
+      depart_date: DEPART,
+      return_date: RETURN,
+      budget_amount: 8000,
+      budget_currency: "ILS",
+      hotel_tier: "average",
+      travelers: 2,
+      rooms: 1,
+      destination_id: 8,
+    },
+  ]);
 });
 
 test("a destination can be typed in English too", async () => {

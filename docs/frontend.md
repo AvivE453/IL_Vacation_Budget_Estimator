@@ -54,7 +54,6 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `/` | `SearchPage`: the form, then the ranked results | `GET /origins`, `GET /destinations`, `POST /estimates` |
 | `/destinations/:destinationId?depart_date=…` | `DestinationPage`: one destination's flights, hotel and date grid | `GET /destinations/{id}/trip`, `GET /destinations/{id}/date-grid` |
 | `/history` | `HistoryPage`: this browser's last 20 searches | `GET /searches` |
-| `/history/:searchId` | `SavedSearchPage`: one search and the ranking saved with it | `GET /searches/{id}` |
 | `/data-quality` | `DataQualityPage`: coverage per destination, collection per day | `GET /data-quality` |
 | anything else | `NotFoundPage` | — |
 
@@ -94,17 +93,17 @@ retries.
 - **`queryKey` is the data's identity**, and holds everything the request depends on:
   `["trip", destinationId, query]` refetches when the dates change, and an answer that arrives
   late is stored under its own key instead of overwriting the current one.
-  Keys: `origins`, `destinations`, `searches`, `searches/{id}`, `trip`, `date-grid`, `data-quality`.
+  Keys: `origins`, `destinations`, `searches`, `trip`, `date-grid`, `data-quality`.
 - **Estimates are a mutation**: they run on submit and save a search. On success,
   the answer goes into the cache as the last search, and `invalidateQueries(["searches"])` marks the
-  history (and every saved search) stale.
+  history stale. `useEstimate` ([lastSearch.ts](../frontend/src/lastSearch.ts)) reads the mutation's state by
+  its key, because a past search starts it on one page and the search page shows it.
   Mutations never retry, so a failed `POST` can't save the same search twice.
 - **Retries** ([queryClient.ts](../frontend/src/queryClient.ts)): queries retry up to three
   times (1, 2, 4 s apart), except on a status under 500 - a 404 or 422 fails the same way again.
 - **The destination view's trip** has `staleTime: Infinity` (it's a live Travelpayouts search; no
   refetch on window focus) and, like the date grid, `placeholderData: keepPreviousData`: the last
   answer stays on screen, marked as updating, until the next one arrives.
-- **A saved search's query** is `enabled` only for an integer id.
 
 ## Where state lives
 
@@ -129,7 +128,7 @@ which returns to where the page was scrolled: the results are in the cache, so t
 - **[SearchForm](../frontend/src/components/SearchForm.tsx)** has two modes. "Where can I go?"
   posts an estimate. "A specific destination" picks one from a `datalist` (Hebrew names, matched
   in English too; `setCustomValidity` blocks submitting until a listed one is chosen) and opens
-  its view by URL, without a request of its own.
+  its view by URL, saving the search to the history on the way.
 - The form opens on a week's trip leaving in two weeks: a search for today finds few flights that
   haven't left yet.
 - All inputs are controlled and hold strings; `handleSubmit` converts them once. Moving the
@@ -154,6 +153,22 @@ which returns to where the page was scrolled: the results are in the cache, so t
   To add one, put `src/photos/<airport code>.webp` (about 720x480) and its entry in
   `src/photos/credits.json`. Tests fail on a photo without a credit, and on a destination in the seed
   without a photo; if one is missing anyway, the card shows a plain blue background.
+
+## Past searches
+
+- **[HistoryPage](../frontend/src/pages/HistoryPage.tsx)** shows a
+  [card](../frontend/src/components/SearchCard.tsx) per search: what was asked, how many destinations
+  it found and the cheapest, with its photo and the price on the day of the search. A search for one
+  destination has its own tag, and shows that destination instead.
+- **The whole card is one button** that runs the search again with today's prices (`useSearchAgain` in
+  [lastSearch.ts](../frontend/src/lastSearch.ts)): it fills the form, starts the estimate and opens
+  `/#results`, where the search page scrolls past the form to the answer. That saves another search,
+  and the API lists a repeated search once. For one destination it opens that destination's view, as
+  the form does (`useViewDestination`, which also saves the search; the view itself saves nothing, since
+  results and shared links open it too).
+- **Dates that already passed** can't be searched: the card says so, and only opens the form, moved to
+  two weeks from now at the same length, with a message to pick new dates (`datesPassed`, until the next
+  submit). The last results are cleared.
 
 ## The destination view
 
@@ -233,7 +248,3 @@ machine. How both kinds are set up: [testing.md](testing.md).
 ## Known limitations
 
 - **No error boundary**: an error thrown while rendering blanks the whole page.
-- **History numbers shift**: the list is numbered within the latest 20, so after more searches a
-  search's number changes (its link, by id, doesn't).
-- **A saved search with no ranking can't say why**: over budget and missing data both save an
-  empty ranking, and the message names both.

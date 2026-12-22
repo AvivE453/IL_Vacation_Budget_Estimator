@@ -100,8 +100,8 @@ After changing a route or a model, run `uv run python -m api.export_openapi`, th
 | Route | What it answers |
 |---|---|
 | `POST /estimates` | Every destination ranked by total cost, for all three hotel tiers; saves the search |
-| `GET /searches` | This browser's last 20 searches |
-| `GET /searches/{id}` | One saved search and the ranking saved with it |
+| `GET /searches` | This browser's last 20 different searches, each with how many destinations it found and the cheapest, or the one destination it was for |
+| `POST /searches` | Saves a search for one destination to this browser's history |
 | `GET /destinations` | The active destinations, for the search form |
 | `GET /destinations/{id}/trip` | Every flight option for one destination on given dates, with its hotel prices |
 | `GET /destinations/{id}/date-grid` | The cheapest collected flight for each date pair within 3 days |
@@ -109,7 +109,7 @@ After changing a route or a model, run `uv run python -m api.export_openapi`, th
 | `GET /origins` | The airports a search can leave from (Israeli ones) |
 | `GET /health` | Runs `SELECT 1`, so it fails when the database is down |
 
-All under `/api/v1`. An unknown destination or another browser's search is a 404.
+All under `/api/v1`. An unknown destination is a 404.
 
 ## How an estimate is computed
 
@@ -188,11 +188,14 @@ flights carry codes that aren't), because `search_results.airline_code` has a fo
 no rate on file for the currency, the search still runs, unfiltered and in USD; it's saved to
 history, but without its results.
 
-Every history query filters by `session_id`: search ids are sequential, so without it any browser
-could read another's search by changing the number in the URL. A saved search is read from
-`search_queries` first, so one with no saved results (everything over budget, or no prices for
-those dates) is still found. The rank is computed when read (`RANK()`, so ties share a place), and the amounts are
-shown in the search's currency at today's rate.
+A search for one destination is saved by `POST /searches`: what was asked, with no results. The page then
+reads its flights from `GET /destinations/{id}/trip`, which saves no search, because results and shared links
+open it too.
+
+The history filters by `session_id`, so a browser sees only its own searches. A search run several times
+is listed once, as last run (`DISTINCT ON` everything that was asked). One with no saved results
+(everything over budget, or no prices for those dates) is still listed. Amounts are shown in the
+search's currency at today's rate.
 
 ## The destination view
 

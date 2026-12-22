@@ -67,25 +67,27 @@ def add_exchange_rate(cur, currency_code, usd_per_unit):
 
 # A past estimate as the history shows it: one search_queries row plus
 # one saved result per destination.
-def add_saved_search(cur, session_id, destination_iatas=("BCN",), budget_currency="USD"):
+def add_saved_search(
+    cur, session_id, destination_iatas=("BCN",), budget_currency="USD", totals_usd=None, budget_amount=5000
+):
     cur.execute(
         """
         INSERT INTO search_queries
             (session_id, origin_iata, depart_date, return_date, budget_amount, budget_currency)
-        VALUES (%s, 'TLV', '2030-06-01', '2030-06-08', 5000, %s)
+        VALUES (%s, 'TLV', '2030-06-01', '2030-06-08', %s, %s)
         RETURNING search_query_id
         """,
-        (session_id, budget_currency),
+        (session_id, budget_amount, budget_currency),
     )
     search_query_id = cur.fetchone()["search_query_id"]
     cur.execute(
         """
         INSERT INTO search_results (search_query_id, destination_id, estimated_total_usd)
-        SELECT %s, destination_id, 1000
-        FROM destinations
-        WHERE iata_code = ANY(%s)
+        SELECT %s, d.destination_id, r.total_usd
+        FROM unnest(%s::text[], %s::numeric[]) AS r (iata_code, total_usd)
+        JOIN destinations AS d ON d.iata_code = r.iata_code
         """,
-        (search_query_id, list(destination_iatas)),
+        (search_query_id, list(destination_iatas), list(totals_usd or [1000] * len(destination_iatas))),
     )
     assert cur.rowcount == len(destination_iatas), f"not every IATA code in {destination_iatas} is a seeded destination"
     return search_query_id

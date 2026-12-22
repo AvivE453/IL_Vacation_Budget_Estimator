@@ -5,15 +5,23 @@ from pydantic import BaseModel, Field
 
 from api.deps import Cursor, SessionId
 from api.errors import NOT_FOUND
-from api.routes.estimates import HotelTier
+from api.routes.destinations import Destination
+from api.routes.estimates import EstimateRequest, HotelTier, require_known_origin
 from app.currency import from_usd
-from app.queries import get_recent_searches, get_search, get_search_results
+from app.queries import get_destination, get_recent_searches, insert_search_query
 from app.search import display_currency_and_rate
 
 router = APIRouter()
 
 
-class SearchSummary(BaseModel):
+class CheapestResult(BaseModel):
+    city_name: str
+    city_name_he: str | None = Field(description="Hebrew name; null when the seed has none (show city_name)")
+    iata_code: str
+    estimated_total_amount: float
+
+
+class RecentSearch(BaseModel):
     # Read from the search_queries column, sent as search_id - the same name
     # POST /estimates returns it under.
     search_id: int = Field(validation_alias="search_query_id")
@@ -26,44 +34,47 @@ class SearchSummary(BaseModel):
     travelers: int
     rooms: int
     created_at: datetime.datetime
-
-
-class SavedResult(BaseModel):
-    cost_rank: int
-    destination_id: int
-    city_name: str
-    city_name_he: str | None = Field(description="Hebrew name; null when the seed has none (show city_name)")
-    airline_code: str | None
-    airline_name: str | None
-    estimated_total_amount: float
-
-
-class SavedSearch(SearchSummary):
-    exact_dates_only: bool | None = Field(description="null for searches saved before this was recorded")
     currency: str = Field(description="Amounts are in the search's budget currency, or USD if it has no rate")
-    results: list[SavedResult] = Field(
-        description="Empty when no destination fit the budget, none had both a flight and a hotel price,"
-        " or the currency had no rate"
-    )
+    destination: Destination | None = Field(description="The one searched; null for a search of every destination")
+    result_count: int
+    cheapest: CheapestResult | None = Field(description="null when no results were saved; one destination's never are")
 
 
-# This browser's recent searches, newest first.
+class DestinationSearchRequest(EstimateRequest):
+    destination_id: int
+
+
+class SavedSearch(BaseModel):
+    search_id: int
+
+
+# This browser's recent searches, newest first; one run several times is listed once.
 @router.get("/searches")
-def list_searches(cur: Cursor, session_id: SessionId) -> list[SearchSummary]:
-    return [SearchSummary.model_validate(row) for row in get_recent_searches(cur, session_id)]
+def list_searches(cur: Cursor, session_id: SessionId) -> list[RecentSearch]:
+    searches = get_recent_searches(cur, session_id)
+    # One lookup per currency, not per search.
+    rates = {c: display_currency_and_rate(cur, c) for c in {s["budget_currency"] for s in searches}}
+
+    def recent_search(row):
+        currency, usd_per_unit = rates[row["budget_currency"]]
+        cheapest = None
+        if row["result_count"] > 0:
+            cheapest = {**row, "estimated_total_amount": from_usd(row["estimated_total_usd"], usd_per_unit)}
+        return RecentSearch.model_validate({**row, "currency": currency, "cheapest": cheapest})
+
+    return [recent_search(row) for row in searches]
 
 
-# One past search with the ranking saved at the time. Another browser's
-# search is a 404, the same as one that doesn't exist.
-@router.get("/searches/{search_id}", responses=NOT_FOUND)
-def get_saved_search(search_id: int, cur: Cursor, session_id: SessionId) -> SavedSearch:
-    search = get_search(cur, search_id, session_id)
-    if search is None:
-        raise HTTPException(status_code=404, detail="Search not found")
-
-    currency, usd_per_unit = display_currency_and_rate(cur, search["budget_currency"])
-    results = [
-        SavedResult.model_validate({**r, "estimated_total_amount": from_usd(r["estimated_total_usd"], usd_per_unit)})
-        for r in get_search_results(cur, search_id, session_id)
-    ]
-    return SavedSearch.model_validate({**search, "currency": currency, "results": results})
+# Saves a search for one destination to this browser's history. What was asked only: its flights
+# come from GET /destinations/{id}/trip, which other pages open too without it being a search.
+@router.post("/searches", status_code=201, responses=NOT_FOUND)
+def save_destination_search(body: DestinationSearchRequest, cur: Cursor, session_id: SessionId) -> SavedSearch:
+    require_known_origin(cur, body.origin_iata, location="body")
+    if get_destination(cur, body.destination_id) is None:
+        raise HTTPException(status_code=404, detail="Destination not found")
+    search_id = insert_search_query(
+        cur, session_id, body.origin_iata, body.depart_date, body.return_date,
+        body.budget_amount, body.budget_currency, body.hotel_tier,
+        travelers=body.travelers, rooms=body.rooms, destination_id=body.destination_id,
+    )
+    return SavedSearch(search_id=search_id)

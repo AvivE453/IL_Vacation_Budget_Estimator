@@ -523,6 +523,15 @@ fieldset.field {
   padding-inline-start: 1.2rem;
 }
 
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: #fff4d6;
+  border-radius: 12px;
+  color: #7a4f06;
+  font-weight: 500;
+}
+
 .note {
   color: var(--muted);
   font-size: 0.95rem;
@@ -545,6 +554,16 @@ fieldset.field {
 .tag-fresh {
   background: var(--green-light);
   color: var(--green-dark);
+}
+
+.tag-destination {
+  background: var(--accent);
+  color: var(--white);
+}
+
+.tag-all {
+  background: var(--accent-light);
+  color: var(--accent);
 }
 
 .tag-missing {
@@ -1144,4 +1163,125 @@ tbody tr:hover {
 
 .card-warning {
   color: #92600a;
+}
+
+/* --- the search's answer ---------------------------------------------------------- */
+
+/* Tall enough to scroll to the top while there's nothing in it yet. */
+.search-answer-pending {
+  min-height: 100vh;
+}
+
+/* --- past searches ---------------------------------------------------------------- */
+
+.search-cards {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.25rem;
+}
+
+.search-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 13rem 1fr auto;
+  align-items: center;
+  gap: 1.5rem;
+  overflow: hidden;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.15s ease;
+}
+
+.search-card:hover {
+  box-shadow: 0 12px 32px rgba(74, 52, 24, 0.18);
+}
+
+.search-card .card-photo {
+  align-self: stretch;
+  min-height: 10rem;
+  aspect-ratio: auto;
+}
+
+.search-card .card-photo-none {
+  background: var(--sand);
+}
+
+/* The photo only: the text keeps its contrast. */
+.search-card-passed img {
+  filter: grayscale(0.7);
+  opacity: 0.55;
+}
+
+.search-card h2 .tag {
+  vertical-align: middle;
+}
+
+.search-card-body {
+  padding-block: 1rem;
+}
+
+.search-card h2 {
+  margin: 0.1rem 0;
+  font-size: 1.3rem;
+}
+
+.search-card h2 button {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.search-card h2 small {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.search-card p {
+  margin: 0.35rem 0 0;
+}
+
+.search-card-total {
+  color: var(--blue-dark);
+  font-size: 1.15rem;
+}
+
+/* The chevron: the whole card is one button. */
+.search-card::after {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-inline-end: 1.75rem;
+  border-block-end: 2px solid var(--accent);
+  border-inline-end: 2px solid var(--accent);
+  rotate: 45deg;
+}
+
+@media (max-width: 700px) {
+  .search-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .search-card .card-photo {
+    min-height: 8rem;
+  }
+
+  .search-card .card-photo-none {
+    display: none;
+  }
+
+  .search-card-body {
+    padding: 1rem;
+  }
+
+  .search-card::after {
+    display: none;
+  }
 }

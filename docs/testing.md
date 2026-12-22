@@ -95,8 +95,8 @@ flight call: it answers `None` (a failure, so the fallback is the default path) 
 `live["options"]`, and it switches live search on whatever `.env` says.
 
 **Statement counts.** `CountingCursor` counts `execute` calls, and two tests check that an
-estimate and a saved search take the same number of statements for one destination as for three,
-so a query inside a loop fails a test.
+estimate takes the same number of statements for one destination as for three, and the history for
+one search as for two, so a query inside a loop fails a test.
 
 ## The API contract
 
@@ -142,7 +142,7 @@ a relative URL.
 | `api/client.test.ts` | `unwrap` (including an empty error body), `validationMessages`, `shouldRetry` |
 | `pages/SearchPage.test.tsx` | The form, what it sends, the results and their empty cases, 422 and failed searches |
 | `pages/DestinationPage.test.tsx` | Live and collected flights, the date grid, the URL, 404 |
-| `pages/HistoryPage.test.tsx` | The history list and a saved search |
+| `pages/HistoryPage.test.tsx` | The history list, and running a past search again |
 | `pages/DataQualityPage.test.tsx` | Coverage and gaps; a busy API retried, then reported |
 
 ## End-to-end tests: Playwright
