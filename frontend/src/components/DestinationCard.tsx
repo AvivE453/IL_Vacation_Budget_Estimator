@@ -77,7 +77,7 @@ export default function DestinationCard({ estimate, destination, search, currenc
           </div>
           {budget !== null && (
             <div className="card-left">
-              נשארו <strong>{money(budget - estimate.total_estimate_amount, currency)}</strong> מהתקציב
+              נחסכו <strong>{money(budget - estimate.total_estimate_amount, currency)}</strong> מהתקציב
             </div>
           )}
         </div>

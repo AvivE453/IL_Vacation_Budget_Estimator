@@ -48,7 +48,7 @@ test("a card shows the trip's prices, per person too, and what is left of the bu
   expect(card).toHaveTextContent("מלון ממוצע, 7 לילות: 2,100 ₪");
   expect(screen.getByText("3,500 ₪")).toBeVisible();
   expect(card).toHaveTextContent("1,750 ₪ לאדם");
-  expect(card).toHaveTextContent("נשארו 4,500 ₪ מהתקציב");
+  expect(card).toHaveTextContent("נחסכו 4,500 ₪ מהתקציב");
   expect(card).toHaveTextContent("מחיר הטיסה: לפני 2 ימים · מחיר המלון: לפני 3 ימים");
   expect(card).not.toHaveTextContent("הכי זול");
 });

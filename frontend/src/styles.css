@@ -686,22 +686,7 @@ tbody tr:hover {
 }
 
 .card-facts li {
-  position: relative;
   padding-block: 0.2rem;
-  padding-inline-start: 1.4rem;
-}
-
-.card-facts li::before {
-  content: "✓";
-  position: absolute;
-  inset-inline-start: 0;
-  color: var(--blue);
-  font-weight: 700;
-}
-
-.card-facts li.card-warning::before {
-  content: "!";
-  color: inherit;
 }
 
 .card-facts small {

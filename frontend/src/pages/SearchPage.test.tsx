@@ -169,7 +169,7 @@ test("each result is a card, cheapest first, with its country and what is left o
   // The country comes from the destinations list, the prices from the estimate.
   expect(cards[1]).toHaveTextContent("איטליה");
   expect(cards[1]).toHaveTextContent("3,900 ₪");
-  expect(cards[1]).toHaveTextContent("נשארו 4,100 ₪ מהתקציב");
+  expect(cards[1]).toHaveTextContent("נחסכו 4,100 ₪ מהתקציב");
   expect(screen.getByRole("link", { name: "לדירוג השמור של החיפוש" })).toHaveAttribute("href", "/history/41");
 });
 

@@ -142,8 +142,9 @@ tier it asked for) and `DateGrid` gets the trip's dates (a picked cell re-center
   doesn't carry them. The card has one link to the trip, stretched over it by CSS (`.card-link::after`);
   the photo's credit sits above it, so it stays clickable.
 - **Photos** are from Wikimedia Commons under free licenses that require a credit next to the photo.
-  To add one, put `src/photos/<airport code>.webp` (about 720x480) and its entry in `CREDITS`; a test fails on
-  a photo without a credit. A destination without a photo shows a plain blue background.
+  To add one, put `src/photos/<airport code>.webp` (about 720x480) and its entry in
+  `src/photos/credits.json`. Tests fail on a photo without a credit, and on a destination in the seed
+  without a photo; if one is missing anyway, the card shows a plain blue background.
 
 ## The destination view
 
