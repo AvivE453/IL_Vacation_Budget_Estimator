@@ -86,12 +86,12 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
     if (saved) {
       return saved.values;
     }
-    const today = todayIso();
+    const depart = addDays(todayIso(), 14);
     return {
       origin_iata: origins[0].iata_code,
       destination: "",
-      depart_date: today,
-      return_date: addDays(today, 7),
+      depart_date: depart,
+      return_date: addDays(depart, 7),
       budget_amount: "5000",
       budget_currency: "ILS",
       hotel_tier: "average",

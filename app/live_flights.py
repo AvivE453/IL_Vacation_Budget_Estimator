@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 # The options for exactly these dates, cheapest first, or None if the call
 # failed (or live search is switched off). An empty list means the API
-# answered but had nothing cached.
+# answered but had nothing cached that hasn't left yet.
 def fetch_live_flight_options(origin_iata, destination_iata, depart_date, return_date):
     if not LIVE_FLIGHT_SEARCH:
         return None
@@ -50,7 +50,13 @@ def fetch_live_flight_options(origin_iata, destination_iata, depart_date, return
         response.raise_for_status()
         # Parsed inside the try: one malformed result means the answer can't
         # be trusted, which is a fallback, not a 500.
-        options = [_parse(r) for r in response.json()["data"]]
+        now = datetime.datetime.now(datetime.UTC)
+        options = [
+            _parse(r)
+            for r in response.json()["data"]
+            # Cached for days, so today's answer includes flights that already left.
+            if datetime.datetime.fromisoformat(r["departure_at"]) > now
+        ]
     except (requests.RequestException, ValueError, KeyError, TypeError) as e:
         logger.warning("live flight search %s->%s failed: %s", origin_iata, destination_iata, e)
         return None

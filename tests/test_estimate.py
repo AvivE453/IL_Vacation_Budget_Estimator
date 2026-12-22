@@ -9,6 +9,8 @@ import pytest
 from app.queries import (
     MAX_DATE_DRIFT_DAYS,
     estimate_all_tiers,
+    get_collected_flight_options,
+    get_date_grid,
 )
 from tests.factories import add_flight, add_hotel
 
@@ -101,6 +103,41 @@ def test_no_exact_match_falls_back_to_nearest_for_everyone(cur):
     estimates, _ = estimate(cur)
 
     assert sorted(cities(estimates)) == ["Barcelona", "Madrid"]
+
+
+# At 01:30 in Israel, when it's still yesterday in UTC, the time zone of the database on AWS.
+# The clock is a now() of the test's own, found before Postgres's; rolled back with the test.
+def test_a_flight_that_already_left_is_never_offered(cur):
+    cur.execute(
+        """
+        CREATE SCHEMA fixed_clock;
+        CREATE FUNCTION fixed_clock.now() RETURNS timestamptz LANGUAGE sql
+            AS $$ SELECT timestamptz '2030-05-31 22:30+00' $$;
+        SET LOCAL search_path = fixed_clock, pg_catalog, public;
+        """
+    )
+    add_flight(cur, "BCN", DEPART - days(1), RETURN, price_usd=100)  # nearer, but gone
+    add_flight(cur, "BCN", DEPART + days(2), RETURN, price_usd=300)
+    add_flight(cur, "MAD", DEPART - days(1), RETURN, price_usd=100)
+    add_flight(cur, "ATH", DEPART, RETURN + days(1), price_usd=100, depart_time=datetime.time(1, 0))  # half an hour ago
+    add_flight(cur, "PRG", DEPART, RETURN + days(1), price_usd=200, depart_time=datetime.time(2, 0))  # in half an hour
+    add_flight(cur, "FCO", DEPART, RETURN + days(1), price_usd=200)  # today, time unknown: still on offer
+    for iata in ("BCN", "MAD", "ATH", "PRG", "FCO"):
+        add_hotel(cur, iata, avg_usd=100)
+
+    estimates, _ = estimate(cur)
+
+    assert {r["city_name"]: r["flight_out_date"] for r in estimates} == {
+        "Barcelona": DEPART + days(2),
+        "Prague": DEPART,
+        "Rome": DEPART,
+    }
+    # The destination view and its date grid leave it out too.
+    barcelona = next(r["destination_id"] for r in estimates if r["city_name"] == "Barcelona")
+    options = get_collected_flight_options(cur, "TLV", barcelona, DEPART, RETURN)
+    grid = get_date_grid(cur, "TLV", barcelona, DEPART, RETURN)
+    assert [o["depart_date"] for o in options] == [DEPART + days(2)]
+    assert [c["depart_date"] for c in grid] == [DEPART + days(2)]
 
 
 # --- missing data vs. filtering ----------------------------------------------

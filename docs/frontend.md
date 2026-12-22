@@ -130,6 +130,8 @@ which returns to where the page was scrolled: the results are in the cache, so t
   posts an estimate. "A specific destination" picks one from a `datalist` (Hebrew names, matched
   in English too; `setCustomValidity` blocks submitting until a listed one is chosen) and opens
   its view by URL, without a request of its own.
+- The form opens on a week's trip leaving in two weeks: a search for today finds few flights that
+  haven't left yet.
 - All inputs are controlled and hold strings; `handleSubmit` converts them once. Moving the
   departure keeps the trip's length. Party buttons set travelers and rooms together; typing a
   traveler count sets rooms to one per four people. The budget's number field and slider share

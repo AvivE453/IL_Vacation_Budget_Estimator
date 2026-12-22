@@ -131,6 +131,8 @@ the ranking, the destination view's fallback and the date grid all use it, so th
 
 1. **Within 4 days** (`MAX_DATE_DRIFT_DAYS`) of each requested date. The cache only holds dates
    people searched, so an exact match is rare; beyond 4 days it's no longer the trip asked for.
+   Flights that already departed are left out, by date and time in Israel; one with no departure
+   time on file counts until its day ends.
    The departure condition is a plain `BETWEEN`, so `idx_flight_obs_depart_date` can narrow the
    scan.
 2. **Each flight once, at its latest price.** A flight is its dates, airline, stops each way and
@@ -200,7 +202,8 @@ shown in the search's currency at today's rate.
    days rather than a month: a month query returns only the cheapest round trip per date pair,
    an exact one every option. 5-second timeout and no retries, since the user is waiting; any
    failure falls back, and is logged with its message, which holds the URL: so the token goes in
-   the `X-Access-Token` header, not the URL. Options for other dates are dropped.
+   the `X-Access-Token` header, not the URL. Options for other dates, and flights
+   that already left, are dropped.
 2. **Reports what happened** in `live_status`: `found`, `empty` (it answered with nothing for
    these dates, the common case), `failed`, or `off` (`LIVE_FLIGHT_SEARCH=off`).
 3. **Stores the live options** (`source = 'live_search'`), so a view adds flights the collector

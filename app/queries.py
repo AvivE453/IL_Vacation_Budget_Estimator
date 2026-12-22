@@ -13,7 +13,7 @@ DATE_GRID_DAYS = 3
 # The flights a trip can use, shared by estimate_all_tiers and
 # get_collected_flight_options so the ranking and the destination view pick
 # the same flight. For each destination, within MAX_DATE_DRIFT_DAYS of the
-# requested dates:
+# requested dates and not already departed:
 #   1. each distinct flight (airline, stops each way, times) once, at the price
 #      seen most recently - an older price for the same flight is outdated. Those
 #      don't pin down one offer (the same times can come with another
@@ -36,6 +36,9 @@ _FRESH_FLIGHTS_CTES = """
           -- scan; return_date isn't indexed.
           AND f.depart_date BETWEEN %(depart_date)s - %(max_drift)s AND %(depart_date)s + %(max_drift)s
           AND ABS(f.return_date - %(return_date)s) <= %(max_drift)s
+          -- The window can reach back past now. In Israel's time, like depart_time: the database
+          -- runs on UTC. A flight with no time on file counts until its day ends.
+          AND f.depart_date + COALESCE(f.depart_time, '24:00') > now() AT TIME ZONE 'Asia/Jerusalem'
     ),
     latest_per_flight AS (
         SELECT DISTINCT ON (destination_id, depart_date, return_date,

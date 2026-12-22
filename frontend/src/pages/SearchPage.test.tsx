@@ -72,13 +72,13 @@ async function search(user: ReturnType<typeof renderApp>["user"]) {
   await user.click(screen.getByRole("button", { name: "מצאו לי יעדים" }));
 }
 
-test("the form starts at today + 7 nights, and the return date can't come first", async () => {
+test("the form starts at a week's trip two weeks from now, and the return date can't come first", async () => {
   renderApp("/");
 
   expect(await screen.findByText(/משווים טיסה ומלון ל-2 יעדים/)).toBeVisible();
-  expect(departInput()).toHaveValue(TODAY);
-  expect(returnInput()).toHaveValue("2026-10-19");
-  expect(returnInput()).toHaveAttribute("min", "2026-10-13");
+  expect(departInput()).toHaveValue("2026-10-26");
+  expect(returnInput()).toHaveValue("2026-11-02");
+  expect(returnInput()).toHaveAttribute("min", "2026-10-27");
   expect(screen.getByText("7 לילות")).toBeVisible();
   expect(screen.getByRole("button", { name: /לאן כדאי לטוס/, pressed: true })).toBeVisible();
 });
@@ -88,7 +88,7 @@ test("trip-length chips set the return date, and moving the departure keeps the 
   await screen.findByLabelText("תאריך יציאה");
 
   await user.click(screen.getByRole("button", { name: "שבועיים" }));
-  expect(returnInput()).toHaveValue("2026-10-26");
+  expect(returnInput()).toHaveValue("2026-11-09");
   expect(screen.getByText("14 לילות")).toBeVisible();
 
   await user.clear(departInput());
