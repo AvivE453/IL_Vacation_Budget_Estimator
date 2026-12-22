@@ -36,13 +36,21 @@ export function formatDate(isoDate: string): string {
   return `${day}.${month}.${year}`;
 }
 
-const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+const WEEKDAYS = ["יום א׳", "יום ב׳", "יום ג׳", "יום ד׳", "יום ה׳", "יום ו׳", "שבת"];
 
-// "2026-11-07" -> "ש׳ 7.11": the weekday matters when choosing between dates.
+export function weekday(isoDate: string): string {
+  return WEEKDAYS[new Date(isoDate).getUTCDay()];
+}
+
+// "2026-11-07" -> "7.11"
+export function dayMonth(isoDate: string): string {
+  const [, month, day] = isoDate.split("-").map(Number);
+  return `${day}.${month}`;
+}
+
+// "2026-11-07" -> "שבת 7.11": the weekday matters when choosing between dates.
 export function shortDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  return `${WEEKDAYS[weekday]} ${day}.${month}`;
+  return `${weekday(isoDate)} ${dayMonth(isoDate)}`;
 }
 
 // "2026-10-12T13:55:12Z" -> "12.10.2026 16:55", in the browser's time zone.
@@ -78,7 +86,7 @@ export function clock(time: string | null): string {
   return time === null ? "-" : time.slice(0, 5);
 }
 
-// A flight leg's day and, when known, its time: "ש׳ 7.11, 18:55" or "ש׳ 7.11".
+// A flight leg's day and, when known, its time: "שבת 7.11, 18:55" or "שבת 7.11".
 export function legTime(isoDate: string, time: string | null): string {
   return time === null ? shortDate(isoDate) : `${shortDate(isoDate)}, ${clock(time)}`;
 }

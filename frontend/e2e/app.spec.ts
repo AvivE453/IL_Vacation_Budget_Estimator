@@ -49,12 +49,12 @@ test("a destination's view falls back to collected data and its date grid picks 
   await expect(page.getByText("2,600 ₪ לאדם")).toBeVisible();
   // The flight's own dates on its card (no times: the test data has none).
   const flightCard = page.getByRole("listitem").filter({ hasText: "Arkia" });
-  await expect(flightCard.getByText("ש׳ 1.6", { exact: true })).toBeVisible();
-  await expect(flightCard.getByText("ש׳ 8.6", { exact: true })).toBeVisible();
+  await expect(flightCard.getByText("שבת 1.6", { exact: true })).toBeVisible();
+  await expect(flightCard.getByText("שבת 8.6", { exact: true })).toBeVisible();
   // tests/e2e_data.py: seen two days before the run.
   await expect(flightCard).toContainText("נראה לפני 2 ימים");
 
-  await expect(page.getByText(/יש לנו מחירים ל-4 מתוך 49 צירופי תאריכים/)).toBeVisible();
+  await expect(page.getByRole("table", { name: "מחירי טיסות לפי תאריכים" }).getByRole("button", { name: /^יציאה \d/ })).toHaveCount(4);
   // The cheapest flight on file nearby: $210 = 840 ILS, out 3 days later and back a day early.
   await page.getByRole("button", { name: /יציאה 4.6.2030, חזרה 7.6.2030: טיסה 840 ₪/ }).click();
 

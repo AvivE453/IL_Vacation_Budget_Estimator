@@ -44,7 +44,7 @@ function flightsNote(trip: Schemas["Trip"]): string {
     trip.source === null
       ? "לא מצאנו טיסות בתאריכים שלך או עד 4 ימים מהם."
       : `לא מצאנו טיסות בתאריכים שלך. מוצגות טיסות בתאריכים הקרובים: ${formatDate(trip.flight_out_date!)} – ${formatDate(trip.flight_return_date!)}.`;
-  return `${liveProblem}${notFound} התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים.`;
+  return `${liveProblem}${notFound} בטבלת התאריכים הגמישים למטה אפשר לראות לאילו תאריכים יש מחירים.`;
 }
 
 // One destination on the user's dates: every flight option (live when

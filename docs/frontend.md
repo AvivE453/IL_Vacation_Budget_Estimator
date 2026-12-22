@@ -170,19 +170,20 @@ which returns to where the page was scrolled: the results are in the cache, so t
   requested dates. Google documents no link
   format: the dates go in the search text, and the number of guests can't be passed.
 - **[DateGrid](../frontend/src/components/DateGrid.tsx)**: departure dates down the side, return
-  dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, colored
-  green (cheapest) to orange (priciest) by the flight price, not the total, which would rank the
-  shortest trips first. An empty cell is missing data; past departures are unavailable. The
-  arrows move the grid a week while it still holds a possible trip; picking a cell makes it the
-  search.
+  dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, marked
+  cheap, average or expensive by its rank in the grid (thirds), so one very expensive date doesn't
+  make the rest look cheap. It's the flight price, not the total, which would rank the shortest
+  trips first. A dot is missing data; past departures and returns before the departure are blank.
+  Pointing at a price lights up its two dates. The arrows above and below the departure dates, and at both
+  ends of the return dates, move them a week while the grid still holds a possible trip; picking a cell makes it the search. On a phone the
+  grid scrolls sideways and the departure dates stay in place.
 - **[AgeTag](../frontend/src/components/AgeTag.tsx)**: "seen N days ago", amber once a flight
   price is over 7 days old or a hotel price over 30.
 
 ## Hebrew and right to left
 
 - `dir="rtl"` on `<html>` sets the direction for the whole page, and the CSS uses logical
-  properties (`padding-inline-start`, `text-align: start`), so nothing assumes left or right
-  except the date grid's diagonal corner.
+  properties (`padding-inline-start`, `text-align: start`), so nothing assumes left or right.
 - **Mixed Hebrew and English in one sentence**: the browser lays out English and numbers left to
   right, and a number right after an English code joins its run. So the trip sentence puts the
   origin last - "7.11.2026 – 14.11.2026 (7 לילות), 2 נוסעים בחדר אחד, יציאה מ-TLV, תקציב …":
@@ -190,7 +191,7 @@ which returns to where the page was scrolled: the results are in the cache, so t
 - **Names**: `cityName()` / `countryName()` show the Hebrew name and fall back to the English one
   when the seed has none (the `*_he` columns are nullable; see [database.md](database.md)).
 - **[format.ts](../frontend/src/format.ts)**: dates as Israel writes them (`7.11.2026`,
-  `ש׳ 7.11` with the weekday), whole-unit money (`8,000 ₪`), and counts with their Hebrew
+  `שבת 7.11` with the weekday), whole-unit money (`8,000 ₪`), and counts with their Hebrew
   singular (`לילה אחד`, `יעד אחד`). Today is the browser's local date, not
   `toISOString()`'s UTC one, which in Israel is still yesterday until 02:00 or 03:00. Date
   arithmetic runs in UTC so a daylight-saving change can't shift a day.

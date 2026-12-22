@@ -59,8 +59,8 @@ test("daysAgo", () => {
 
 test("dates are written the Israeli way, the short one with its weekday", () => {
   expect(formatDate("2026-11-07")).toBe("7.11.2026");
-  expect(shortDate("2026-11-07")).toBe("ש׳ 7.11"); // a Saturday
-  expect(shortDate("2026-11-08")).toBe("א׳ 8.11");
+  expect(shortDate("2026-11-07")).toBe("שבת 7.11"); // a Saturday
+  expect(shortDate("2026-11-08")).toBe("יום א׳ 8.11");
 });
 
 test("dateTime is in the local time zone", () => {
@@ -75,7 +75,7 @@ test("nights, clock and duration", () => {
   expect([nights(1), nights(7)]).toEqual(["לילה אחד", "7 לילות"]);
   expect([destinationCount(1), destinationCount(5)]).toEqual(["יעד אחד", "5 יעדים"]);
   expect([clock("18:55:00"), clock(null)]).toEqual(["18:55", "-"]);
-  expect([legTime("2026-11-07", "18:55:00"), legTime("2026-11-07", null)]).toEqual(["ש׳ 7.11, 18:55", "ש׳ 7.11"]);
+  expect([legTime("2026-11-07", "18:55:00"), legTime("2026-11-07", null)]).toEqual(["שבת 7.11, 18:55", "שבת 7.11"]);
   expect([duration(305), duration(60), duration(null)]).toEqual(["5:05", "1:00", "-"]);
 });
 

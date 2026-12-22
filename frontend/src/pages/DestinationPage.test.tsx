@@ -42,6 +42,15 @@ function flightCards() {
   return within(screen.getByRole("list", { name: "טיסות" })).getAllByRole("listitem");
 }
 
+async function gridTable() {
+  return within(await screen.findByRole("table", { name: "מחירי טיסות לפי תאריכים" }));
+}
+
+// The grid's prices, without its arrows.
+async function gridPrices() {
+  return (await gridTable()).getAllByRole("button", { name: /^יציאה \d/ });
+}
+
 test("shows every live option with its dates, the hotel, and one flight search", async () => {
   answer(trip());
   renderApp(TRIP_URL);
@@ -55,11 +64,11 @@ test("shows every live option with its dates, the hotel, and one flight search",
   const [first, second] = flightCards();
   expect(first).toHaveTextContent("Air Franceטיסה 975");
   // Each leg with the flight's own date, not just its time.
-  expect(first).toHaveTextContent("הלוךש׳ 7.11, 15:55ישירה · 4:50 שעות");
-  expect(first).toHaveTextContent("חזורש׳ 14.11, 09:00ישירה · 4:15 שעות");
+  expect(first).toHaveTextContent("הלוךשבת 7.11, 15:55ישירה · 4:50 שעות");
+  expect(first).toHaveTextContent("חזורשבת 14.11, 09:00ישירה · 4:15 שעות");
   expect(first).toHaveTextContent("1,460 ₪ לאדם");
   expect(first).toHaveTextContent("נראה לפני 6 ימים");
-  expect(second).toHaveTextContent("הלוךש׳ 7.11, 15:55עצירה אחת · 4:50 שעות");
+  expect(second).toHaveTextContent("הלוךשבת 7.11, 15:55עצירה אחת · 4:50 שעות");
   // One search for all of them: they share their dates.
   expect(screen.getByRole("link", { name: /Aviasales/ })).toHaveAttribute(
     "href",
@@ -144,12 +153,12 @@ test("flights on other dates than asked for are shown with their dates", async (
 
   const note = await screen.findByText(/^לא מצאנו טיסות בתאריכים שלך\./);
   expect(note).toHaveTextContent("מוצגות טיסות בתאריכים הקרובים: 8.11.2026 – 14.11.2026.");
-  expect(note).toHaveTextContent("התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים.");
+  expect(note).toHaveTextContent("בטבלת התאריכים הגמישים למטה אפשר לראות לאילו תאריכים יש מחירים.");
   expect(note).not.toHaveTextContent("נכשל"); // an empty answer isn't a failure
   // No durations on collected prices, and no return stops on ones stored before 2026-10-17.
   const [outbound, back] = flightCards()[0].querySelectorAll(".flight-leg");
-  expect(outbound).toHaveTextContent(/^הלוךש׳ 7.11, 15:55ישירה$/);
-  expect(back).toHaveTextContent(/^חזורש׳ 14.11, 09:00$/);
+  expect(outbound).toHaveTextContent(/^הלוךשבת 7.11, 15:55ישירה$/);
+  expect(back).toHaveTextContent(/^חזורשבת 14.11, 09:00$/);
 });
 
 test("the flight and hotel searches are for the dates of the flights found, and the whole party", async () => {
@@ -200,7 +209,7 @@ test("with no flights at all, it links to a flight and a hotel search for the re
   expect(hotelUrl.searchParams.get("q")).toBe(`hotels in Paris, France from ${DEPART} to ${RETURN}`);
   expect(hotelUrl.searchParams.get("curr")).toBe("EUR");
   const note = screen.getByText(/^לא מצאנו טיסות בתאריכים שלך או עד 4 ימים מהם\./);
-  expect(note).toHaveTextContent("התאים הירוקים במפת החום למטה הם תאריכים שיש להם מחירים.");
+  expect(note).toHaveTextContent("בטבלת התאריכים הגמישים למטה אפשר לראות לאילו תאריכים יש מחירים.");
 });
 
 test.each([
@@ -220,7 +229,7 @@ test("a collected flight for the exact dates isn't introduced as nothing found",
 
   const note = await screen.findByText(/^המחיר לתאריכים שלך נאסף בחיפוש קודם, וייתכן שהשתנה מאז\./);
   expect(note).not.toHaveTextContent("לא מצאנו");
-  expect(note).not.toHaveTextContent("מפת החום");
+  expect(note).not.toHaveTextContent("התאריכים הגמישים");
 });
 
 test("live prices for the exact dates don't point to the date grid", async () => {
@@ -228,7 +237,7 @@ test("live prices for the exact dates don't point to the date grid", async () =>
   renderApp(TRIP_URL);
 
   const note = await screen.findByText(/מחירים עדכניים לתאריכים המדויקים/);
-  expect(note).not.toHaveTextContent("מפת החום");
+  expect(note).not.toHaveTextContent("התאריכים הגמישים");
 });
 
 test("past departures in the date grid are unavailable, not offered", async () => {
@@ -240,9 +249,9 @@ test("past departures in the date grid are unavailable, not offered", async () =
   renderApp(TRIP_URL.replace(`depart_date=${DEPART}&return_date=${RETURN}`, "depart_date=2026-10-13&return_date=2026-10-20"));
 
   // Only the 13.10 cell counts and can be picked; 10.10 has a price but is in the past.
-  expect(await screen.findByText(/יש לנו מחירים ל-1 מתוך/)).toBeVisible();
+  expect(await gridPrices()).toHaveLength(1);
   expect(screen.queryByRole("button", { name: /יציאה 10.10.2026/ })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /יציאה 13.10.2026, חזרה 20.10.2026/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: /יציאה 13.10.2026, חזרה 20.10.2026/ })).toHaveTextContent("הכי זול");
   expect(screen.getAllByTitle("תאריך היציאה כבר עבר")).not.toHaveLength(0);
 });
 
@@ -258,13 +267,17 @@ test("the date grid shows missing pairs as empty, and a picked cell becomes the 
   );
   const { user } = renderApp(TRIP_URL);
 
-  expect(await screen.findByText(/יש לנו מחירים ל-3 מתוך 49 צירופי תאריכים/)).toBeVisible();
+  const table = await gridTable();
+  expect(await gridPrices()).toHaveLength(3);
+  expect(table.getAllByTitle("אין מחיר")).toHaveLength(46); // the rest of the 7 x 7 pairs
   const cheapest = screen.getByRole("button", { name: /יציאה 4.11.2026, חזרה 11.11.2026: טיסה 600 ₪/ });
   const requested = screen.getByRole("button", { name: /יציאה 7.11.2026, חזרה 14.11.2026/ });
   expect(requested.closest("td")).toHaveClass("requested");
-  // Colored by flight price: green is the cheapest flight, not the shortest trip.
-  expect(cheapest.closest("td")).toHaveStyle({ background: "hsl(120, 65%, 82%)" });
-  expect(requested.closest("td")).toHaveStyle({ background: "hsl(30, 65%, 82%)" }); // orange: the priciest
+  // Marked by flight price: the cheapest flight, not the shortest trip.
+  expect(cheapest).toHaveTextContent("600 ₪הכי זול");
+  expect(table.getAllByText("הכי זול")).toHaveLength(1);
+  expect(cheapest.closest("td")).toHaveClass("price-low");
+  expect(requested.closest("td")).toHaveClass("price-high");
   expect(cheapest).toHaveAttribute("title", "7 לילות: 6,900 ₪ עם מלון ממוצע");
 
   await user.click(cheapest);
@@ -273,14 +286,37 @@ test("the date grid shows missing pairs as empty, and a picked cell becomes the 
   expect(tripDates).toEqual([`${DEPART} -> ${RETURN}`, "2026-11-04 -> 2026-11-11"]);
 });
 
+test("one very expensive date doesn't make the others look cheap", async () => {
+  const prices = [100, 110, 120, 130, 140, 900];
+  answer(trip(), dateGrid(prices.map((price, i) => gridCell(`2026-11-0${4 + i}`, RETURN, price))));
+  renderApp(TRIP_URL);
+
+  const cells = (await gridPrices()).map((button) => button.closest("td")!.className.split(" ")[0]);
+  expect(cells).toEqual(["price-low", "price-low", "price-mid", "price-mid", "price-high", "price-high"]);
+});
+
+test("pointing at a price lights up its two dates", async () => {
+  answer(trip(), dateGrid([gridCell("2026-11-04", "2026-11-11", 600)]));
+  const { user } = renderApp(TRIP_URL);
+  const table = await gridTable();
+  const pointed = () => [...table.getAllByRole("rowheader"), ...table.getAllByRole("columnheader")].filter((th) => th.classList.contains("pointed")).map((th) => th.textContent);
+
+  const [price] = await gridPrices();
+  await user.hover(price);
+  expect(pointed()).toEqual(["יום ד׳ 4.11", "יום ד׳ 11.11"]);
+
+  await user.unhover(price);
+  expect(pointed()).toEqual([]);
+});
+
 test("the arrows move the date grid a week, and a button brings it back", async () => {
   const { tripDates, gridDates } = answer(trip(), dateGrid([gridCell(DEPART, RETURN, 1460)]));
   const { user } = renderApp(TRIP_URL);
-  await screen.findByText(/יש לנו מחירים ל-1 מתוך/);
+  await gridTable();
 
   await user.click(screen.getByRole("button", { name: "חזרה מאוחרת יותר" }));
   await waitFor(() => expect(gridDates.at(-1)).toBe("2026-11-07 -> 2026-11-21"));
-  expect(await screen.findByRole("columnheader", { name: /ש׳ 21.11/ })).toBeVisible();
+  expect(await screen.findByRole("columnheader", { name: /שבת 21.11/ })).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "יציאה מאוחרת יותר" }));
   await waitFor(() => expect(gridDates.at(-1)).toBe("2026-11-14 -> 2026-11-21"));
@@ -296,7 +332,7 @@ test("the arrows move the date grid a week, and a button brings it back", async 
 test("a trip leaving today can still move its date grid later", async () => {
   const { gridDates } = answer(trip(), dateGrid());
   const { user } = renderApp(TRIP_URL.replace(`depart_date=${DEPART}&return_date=${RETURN}`, "depart_date=2026-10-12&return_date=2026-10-19"));
-  await screen.findByText(/יש לנו מחירים ל-0 מתוך/);
+  expect(await screen.findByText(/אין לנו מחירים לתאריכים האלה/)).toBeVisible();
 
   expect(screen.getByRole("button", { name: "יציאה מוקדמת יותר" })).toBeDisabled(); // all in the past
   for (const name of ["יציאה מאוחרת יותר", "חזרה מאוחרת יותר", "חזרה מוקדמת יותר"]) {

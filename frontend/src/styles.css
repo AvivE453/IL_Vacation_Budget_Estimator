@@ -621,41 +621,220 @@ tbody tr:hover {
   margin-block-start: 1rem;
 }
 
+/* The first column stays while the rest scrolls, which a table with overflow: hidden would prevent. */
+.date-grid {
+  table-layout: fixed;
+  min-width: 38rem;
+  margin: 0;
+  overflow: visible;
+  border-collapse: separate;
+  border-spacing: 4px;
+  box-shadow: none;
+}
+
 .date-grid th,
 .date-grid td {
+  height: 3.1rem;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
   text-align: center;
   white-space: nowrap;
-  padding: 0.3rem 0.4rem;
 }
 
-.date-grid td {
+.date-grid th {
+  background: var(--white);
+  color: var(--blue-dark);
+  line-height: 1.25;
+}
+
+.date-grid th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+
+.date-grid thead tr:last-child th:first-child {
+  position: static;
+}
+
+/* Where the grid scrolls: cover the gaps too, so no cell shows from behind the first column. */
+@media (max-width: 720px) {
+  .date-grid tr:not(thead tr:last-child) th:first-child {
+    border-radius: 0;
+    box-shadow: 0 0 0 4px var(--white);
+  }
+}
+
+.date-grid th small {
+  display: block;
   color: var(--muted);
+  font-weight: 400;
 }
 
-.date-grid td button {
+.date-grid th.pointed {
+  background: var(--accent-light);
+}
+
+.date-grid th.grid-axis {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.grid-axis div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.grid-axis[rowspan] div {
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* On a phone, both arrows of the return dates stay in sight while the dates scroll under them:
+   the first one beside the departure column. */
+.grid-axis[colspan] .grid-arrow {
+  position: sticky;
+  inset-inline: 5.5rem 0;
+}
+
+.date-grid tfoot td {
+  text-align: start;
+}
+
+.date-grid tbody button {
   width: 100%;
+  height: 100%;
   border: none;
+  border-radius: inherit;
   background: transparent;
   font: inherit;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--text);
   cursor: pointer;
-  padding: 0.4rem 0.2rem;
+}
+
+.date-grid tbody button:hover {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+
+.date-grid tbody button small {
+  display: block;
+  color: #116532;
+  font-size: 0.72rem;
+}
+
+.price-low {
+  background: #c8f0d4;
+}
+
+.price-mid {
+  background: var(--sand);
+}
+
+.price-high {
+  background: #ffd9b3;
+}
+
+.no-price {
+  color: var(--muted);
 }
 
 .date-grid td.requested {
-  outline: 3px solid var(--blue-dark);
-  outline-offset: -3px;
+  box-shadow: 0 0 0 3px var(--blue-dark);
 }
 
-.date-grid td.impossible {
-  background: #f1ebe2;
-}
-
-/* The tables' zebra and hover colors would hide the price colors. */
+/* The other tables' zebra and hover colors would show between the cells. */
 .date-grid tbody tr:nth-child(even),
 .date-grid tbody tr:hover {
   background: transparent;
+}
+
+.grid-arrow {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent-light);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.grid-arrow:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--white);
+}
+
+.grid-arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* As tall as the button, which shows only once the grid moves: the page below stays in place. */
+.grid-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  min-height: 3rem;
+  margin-block-start: 0.75rem;
+}
+
+/* On its own line too, on a phone, it keeps to the left. */
+.grid-footer .btn {
+  margin-inline-start: auto;
+}
+
+.grid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.grid-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+}
+
+.grid-legend li::before {
+  content: "";
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 5px;
+  text-align: center;
+  line-height: 1.1rem;
+}
+
+.grid-legend .price-low::before {
+  background: #c8f0d4;
+}
+
+.grid-legend .price-mid::before {
+  background: var(--sand);
+  box-shadow: inset 0 0 0 1px var(--sand-dark);
+}
+
+.grid-legend .price-high::before {
+  background: #ffd9b3;
+}
+
+.grid-legend .requested::before {
+  box-shadow: inset 0 0 0 3px var(--blue-dark);
+}
+
+.grid-legend .no-price::before {
+  content: "·";
 }
 
 /* --- phones ---------------------------------------------------------------------- */
@@ -732,56 +911,6 @@ tbody tr:hover {
   width: 16rem;
 }
 
-/* The arrows sit inside the first and last date headers and move the grid a week. */
-.grid-arrow {
-  border: none;
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--white);
-  border-radius: 6px;
-  margin: 0 0.3rem;
-  padding: 0.05rem 0.4rem;
-  font: inherit;
-  cursor: pointer;
-}
-
-.grid-arrow:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.4);
-}
-
-.grid-arrow:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-/* The corner is cut by a diagonal from top-right to bottom-left: "חזרה" in the
-   top-left half, beside the return dates, "יציאה" in the bottom-right half,
-   above the departure dates. A corner-to-corner gradient's 50% line joins the
-   other two corners. */
-.date-grid th.grid-corner {
-  position: relative;
-  min-width: 7rem;
-  height: 3.2rem;
-  background:
-    linear-gradient(to top left, transparent calc(50% - 1px), rgba(255, 255, 255, 0.8) 50%, transparent calc(50% + 1px)),
-    var(--blue-dark);
-}
-
-.corner-return,
-.corner-depart {
-  position: absolute;
-  font-size: 0.85rem;
-}
-
-.corner-return {
-  top: 0.3rem;
-  left: 0.55rem;
-}
-
-.corner-depart {
-  bottom: 0.3rem;
-  right: 0.55rem;
-}
-
 /* --- flight cards ----------------------------------------------------------------- */
 
 .flight-list {
@@ -835,7 +964,7 @@ tbody tr:hover {
 }
 
 .flight-leg strong {
-  width: 7.5rem;
+  width: 9.75rem;
 }
 
 .flight-price {
