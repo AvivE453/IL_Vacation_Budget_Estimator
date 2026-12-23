@@ -868,11 +868,6 @@
             "title": "Matched Nights",
             "description": "Nights of the matched flight, which the hotel is priced for - may differ from the request"
           },
-          "flight_price_amount": {
-            "type": "number",
-            "title": "Flight Price Amount",
-            "description": "One traveler's round trip"
-          },
           "flight_total_amount": {
             "type": "number",
             "title": "Flight Total Amount",
@@ -910,7 +905,6 @@
           "flight_out_date",
           "flight_return_date",
           "matched_nights",
-          "flight_price_amount",
           "flight_total_amount",
           "hotel_total_amount",
           "total_estimate_amount",

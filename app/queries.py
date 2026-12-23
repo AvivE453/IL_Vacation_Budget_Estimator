@@ -160,7 +160,6 @@ def _priced_candidates(cur, origin_iata, depart_date, return_date, travelers, ro
             SELECT
                 d.destination_id, d.city_name, d.city_name_he,
                 t.hotel_tier,
-                lf.flight_total_usd AS flight_price_usd,
                 lf.flight_total_usd * %(travelers)s AS flight_total_usd,
                 lf.flight_out_date,
                 lf.flight_return_date,
@@ -224,52 +223,33 @@ def _apply_estimate_rules(rows, depart_date, return_date, budget_amount_usd):
 # Logs one search into search_queries; returns its id for insert_search_results.
 def insert_search_query(
     cur, session_id, origin_iata, depart_date, return_date, budget_amount, budget_currency,
-    hotel_tier="average", exact_dates_only=None, travelers=1, rooms=1, destination_id=None,
+    hotel_tier="average", travelers=1, rooms=1, destination_id=None,
 ):
     cur.execute(
         """
         INSERT INTO search_queries
             (session_id, origin_iata, depart_date, return_date,
-             budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms, destination_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             budget_amount, budget_currency, hotel_tier, travelers, rooms, destination_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING search_query_id
         """,
         (
             session_id, origin_iata, depart_date, return_date,
-            budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms, destination_id,
+            budget_amount, budget_currency, hotel_tier, travelers, rooms, destination_id,
         ),
     )
     return cur.fetchone()["search_query_id"]
 
 
-# Logs one search_results row per destination estimate - costs and airline,
-# frozen as they were at search time.
+# Logs one search_results row per destination estimate, its total frozen as
+# it was at search time.
 def insert_search_results(cur, search_query_id, estimates):
-    rows = [
-        (
-            search_query_id,
-            e["destination_id"],
-            e["flight_total_usd"],
-            e["hotel_total_usd"],
-            e["total_estimate_usd"],
-            e["airline_code"],
-        )
-        for e in estimates
-    ]
+    rows = [(search_query_id, e["destination_id"], e["total_estimate_usd"]) for e in estimates]
     # One multi-row INSERT for every destination instead of one per row.
     psycopg2.extras.execute_values(
         cur,
-        """
-        INSERT INTO search_results
-            (search_query_id, destination_id, estimated_flight_usd, estimated_hotel_usd,
-             estimated_total_usd, airline_code)
-        VALUES %s
-        """,
+        "INSERT INTO search_results (search_query_id, destination_id, estimated_total_usd) VALUES %s",
         rows,
-        # search_results.airline_code has an FK to airlines, and some collected
-        # flights carry codes that aren't in it (H3, BER, ...): those are stored
-        # as NULL instead of failing the whole search's insert.
-        template="(%s, %s, %s, %s, %s, (SELECT airline_code FROM airlines WHERE airline_code = %s))",
     )
 
 

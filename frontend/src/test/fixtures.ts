@@ -34,8 +34,7 @@ export function estimate(overrides: Partial<Schemas["DestinationEstimate"]> = {}
     flight_out_date: DEPART,
     flight_return_date: RETURN,
     matched_nights: 7,
-    flight_price_amount: 700, // per traveler; the totals are for two
-    flight_total_amount: 1400,
+    flight_total_amount: 1400, // the totals are for two
     hotel_total_amount: 2100,
     total_estimate_amount: 3500,
     flight_seen_on: "2026-10-10",

@@ -178,14 +178,11 @@ trip at $800 and leave nothing. `tests/test_estimate.py` locks in each rule.
    search runs one rate query, not one per destination);
 2. converts the budget to USD, since every stored price is in USD;
 3. estimates all three tiers;
-4. saves one `search_queries` row (what was asked, the browser, the tier picked, whether the
-   results were for the exact dates), and one `search_results` row per destination in the
-   picked tier's results, in one `INSERT`;
+4. saves one `search_queries` row (what was asked, the browser, the tier picked), and one
+   `search_results` row per destination in the picked tier's results, in one `INSERT`;
 5. converts every amount back to the budget's currency.
 
-A destination's airline code is stored as `NULL` when it isn't in `airlines` (some collected
-flights carry codes that aren't), because `search_results.airline_code` has a foreign key. With
-no rate on file for the currency, the search still runs, unfiltered and in USD; it's saved to
+With no rate on file for the currency, the search still runs, unfiltered and in USD; it's saved to
 history, but without its results.
 
 A search for one destination is saved by `POST /searches`: what was asked, with no results. The page then

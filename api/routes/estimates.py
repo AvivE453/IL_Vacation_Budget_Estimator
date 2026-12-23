@@ -60,7 +60,6 @@ class DestinationEstimate(BaseModel):
     matched_nights: int = Field(
         description="Nights of the matched flight, which the hotel is priced for - may differ from the request"
     )
-    flight_price_amount: float = Field(description="One traveler's round trip")
     flight_total_amount: float = Field(description="Every traveler's round trip")
     hotel_total_amount: float = Field(description="Every room, for matched_nights")
     total_estimate_amount: float = Field(description="Flights + hotel, for the whole party")

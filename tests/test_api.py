@@ -148,8 +148,7 @@ def test_estimate_returns_all_three_tiers_in_the_budget_currency(client, cur):
             "flight_out_date": "2030-06-01",
             "flight_return_date": "2030-06-08",
             "matched_nights": 7,
-            "flight_price_amount": 1200.0,  # $300 at 0.25 USD per ILS
-            "flight_total_amount": 1200.0,  # one traveler, the default
+            "flight_total_amount": 1200.0,  # $300 at 0.25 USD per ILS; one traveler, the default
             "hotel_total_amount": 1680.0,  # 7 * $60
             "total_estimate_amount": 2880.0,
             "flight_seen_on": "2030-05-20",
@@ -176,7 +175,6 @@ def test_estimate_prices_the_whole_party(client, cur, travelers, rooms, flights,
     )
 
     barcelona = response.json()["tiers"]["average"]["destinations"][0]
-    assert barcelona["flight_price_amount"] == 300
     assert (barcelona["flight_total_amount"], barcelona["hotel_total_amount"]) == (flights, hotel)
     assert barcelona["total_estimate_amount"] == flights + hotel
 

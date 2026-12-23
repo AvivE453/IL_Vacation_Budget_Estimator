@@ -308,11 +308,6 @@ export interface components {
              */
             matched_nights: number;
             /**
-             * Flight Price Amount
-             * @description One traveler's round trip
-             */
-            flight_price_amount: number;
-            /**
              * Flight Total Amount
              * @description Every traveler's round trip
              */

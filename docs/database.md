@@ -125,8 +125,12 @@ hotel search per user search would use up the monthly quota.
 
 | Table | One row is | Holds |
 |---|---|---|
-| `search_queries` | One search a user ran | Origin, the one destination (`NULL` for all of them), dates, budget and currency, hotel tier, travelers, rooms, and whether the results were exact-date matches |
-| `search_results` | One destination in that search's results | Flight, hotel and total estimate in USD, and the airline |
+| `search_queries` | One search a user ran | Origin, the one destination (`NULL` for all of them), dates, budget and currency, hotel tier, travelers and rooms |
+| `search_results` | One destination in that search's results | Its total estimate in USD |
+
+Four more columns were never read, so new rows leave them `NULL` until a migration drops them:
+`exact_dates_only` in the first table; `estimated_flight_usd`, `estimated_hotel_usd` and `airline_code` in
+the second.
 
 - **History without accounts.** `session_id` is a random UUID kept in a cookie for 30 days from
   the last visit. A browser's history shows only its own searches.
@@ -151,8 +155,7 @@ The database checks its own data rather than trusting the code that writes it:
 - **Foreign keys** for every reference that must exist: a flight's destination and airports, a
   hotel price's destination, a result's search. There is one deliberate exception:
   `flight_price_observations.airline_code` has no FK. A flight from an airline missing from the
-  reference list is still stored, and shows its raw code. `search_results.airline_code` does have
-  an FK, and its insert stores `NULL` for an unknown code.
+  reference list is still stored, and shows its raw code.
 - **`CHECK`s** for every value with a valid range: prices above zero, the return after the
   departure, the known `source` and tier values, and the traveler and room limits.
 - **`NULL` means unknown, never zero.** A missing hotel price or a missing flight is a `NULL` that
