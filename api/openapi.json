@@ -662,7 +662,7 @@
           "flight_amount": {
             "type": "number",
             "title": "Flight Amount",
-            "description": "One traveler's cheapest round trip on file for these exact dates"
+            "description": "One traveler's cheapest round trip for these exact dates, among the prices seen on the newest day any was seen"
           },
           "total_amount": {
             "$ref": "#/components/schemas/TierTotals",
@@ -868,11 +868,6 @@
             "title": "Matched Nights",
             "description": "Nights of the matched flight, which the hotel is priced for - may differ from the request"
           },
-          "flight_price_amount": {
-            "type": "number",
-            "title": "Flight Price Amount",
-            "description": "One traveler's round trip"
-          },
           "flight_total_amount": {
             "type": "number",
             "title": "Flight Total Amount",
@@ -898,6 +893,23 @@
             "type": "integer",
             "title": "Hotel Price Age Days",
             "description": "Days since the city's hotel prices were collected"
+          },
+          "previous_total_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Total Amount",
+            "description": "total_estimate_amount in the search of previous_search_at, at today's exchange rate; null when that search didn't have this destination on these flight dates, and always null in the tiers that weren't requested"
+          },
+          "is_new": {
+            "type": "boolean",
+            "title": "Is New",
+            "description": "true when the search of previous_search_at didn't have this destination; always false in the tiers that weren't requested"
           }
         },
         "type": "object",
@@ -910,12 +922,13 @@
           "flight_out_date",
           "flight_return_date",
           "matched_nights",
-          "flight_price_amount",
           "flight_total_amount",
           "hotel_total_amount",
           "total_estimate_amount",
           "flight_seen_on",
-          "hotel_price_age_days"
+          "hotel_price_age_days",
+          "previous_total_amount",
+          "is_new"
         ],
         "title": "DestinationEstimate"
       },
@@ -937,8 +950,8 @@
           },
           "budget_amount": {
             "type": "number",
-            "exclusiveMaximum": 100000000.0,
-            "exclusiveMinimum": 0.0,
+            "maximum": 99999999.99,
+            "minimum": 0.01,
             "title": "Budget Amount"
           },
           "budget_currency": {
@@ -1024,8 +1037,8 @@
           },
           "budget_amount": {
             "type": "number",
-            "exclusiveMaximum": 100000000.0,
-            "exclusiveMinimum": 0.0,
+            "maximum": 99999999.99,
+            "minimum": 0.01,
             "title": "Budget Amount"
           },
           "budget_currency": {
@@ -1098,6 +1111,19 @@
             "title": "Budget Amount",
             "description": "null when the budget currency has no exchange rate - results are then not filtered by budget"
           },
+          "previous_search_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Search At",
+            "description": "When this browser last ran this same search on an earlier day, which the requested tier is compared to; null when it didn't, or found nothing then"
+          },
           "tiers": {
             "$ref": "#/components/schemas/TierEstimates"
           }
@@ -1107,6 +1133,7 @@
           "search_id",
           "currency",
           "budget_amount",
+          "previous_search_at",
           "tiers"
         ],
         "title": "EstimateResponse"

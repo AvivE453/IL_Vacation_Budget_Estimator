@@ -27,11 +27,11 @@ export class ApiError extends Error {
 type ApiResult = { data?: unknown; error?: unknown; response: Response };
 
 // Turns an openapi-fetch result into its data, or throws an ApiError that
-// TanStack Query reports. Not `if (error)`: an error with an empty body
-// (Vite's 502 when the API is down) comes back as error = "", which is falsy.
+// TanStack Query reports. Checks the status, not `error`: for an empty body
+// (Vite's 502 when the API is down) openapi-fetch gives "" or undefined.
 export async function unwrap<R extends ApiResult>(request: Promise<R>): Promise<Exclude<R["data"], undefined>> {
   const { data, error, response } = await request;
-  if (error !== undefined) {
+  if (!response.ok) {
     throw new ApiError(response.status, error);
   }
   return data as Exclude<R["data"], undefined>;
@@ -50,8 +50,8 @@ const FIELD_NAMES: Record<string, string> = {
 };
 
 // The field-by-field messages of a 422, e.g. "התקציב: Input should be greater
-// than 0" (the message itself is the API's). A check on the whole request
-// (return before departure) has no field, so its message stands alone.
+// than or equal to 0.01" (the message itself is the API's). A check on the whole
+// request (return before departure) has no field, so its message stands alone.
 export function validationMessages(error: unknown): string[] {
   if (!(error instanceof ApiError) || error.status !== 422) {
     return [];

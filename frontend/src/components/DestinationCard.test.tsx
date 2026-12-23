@@ -39,7 +39,7 @@ function renderCard(overrides: Partial<Parameters<typeof DestinationCard>[0]> = 
   return screen.getByRole("article");
 }
 
-test("a card shows the trip's prices, per person too, and what is left of the budget", () => {
+test("a card shows the trip's prices, per person too, and what it saves of the budget", () => {
   const card = renderCard();
 
   expect(screen.getByRole("heading", { name: "פריז" })).toBeVisible();
@@ -76,6 +76,18 @@ test("without a budget filter there is nothing left to show", () => {
 
 test("the cheapest destination is marked", () => {
   expect(renderCard({ isCheapest: true })).toHaveTextContent("הכי זול");
+});
+
+test.each([
+  ["a first search", { previous_total_amount: null }, null],
+  ["cheaper by 5%", { total_estimate_amount: 3800, previous_total_amount: 4000 }, "ירד ב-200 ₪"],
+  ["cheaper by less", { total_estimate_amount: 3801, previous_total_amount: 4000 }, null],
+  ["pricier", { total_estimate_amount: 5000, previous_total_amount: 4000 }, null],
+  ["not in the previous results", { is_new: true }, "חדש ברשימה"],
+])("a card is tagged only when it got cheaper or is new: %s", (_, change, tag) => {
+  const card = renderCard({ estimate: estimate(change) });
+
+  expect(card.querySelector(".tag")?.textContent ?? null).toBe(tag);
 });
 
 test("dates other than the requested ones are pointed out", () => {

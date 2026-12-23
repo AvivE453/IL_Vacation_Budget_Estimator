@@ -1,17 +1,18 @@
 # ETL
 
-The scripts that fill the database: reference data, flight prices, hotel prices, and the cleanup
-of rows that are no longer useful. They live in [etl/](../etl/). The collectors and the cleanups run
-on a schedule on AWS (below); every script also runs from the command line, as a module
-(`uv run python -m etl.<folder>.<script>`).
+The scripts that fill the database: reference data, flight prices, hotel prices, the cleanup of rows
+that are no longer useful, and the backup. They live in [etl/](../etl/). The collectors, the cleanups
+and the backup run on a schedule on AWS (below); every script but the backup also runs from the
+command line, as a module (`uv run python -m etl.<folder>.<script>`).
 
 ## The folders
 
 | Folder | What's in it | How often it runs |
 |---|---|---|
 | [common/](../etl/common/) | `config.py` (reads `.env`, or SSM on Lambda), `db.py` (one connection per run) | Imported, never run |
-| [loaders/](../etl/loaders/) | Migrations, reference data, cleanup scripts | Once, or when their input changes (the cleanups and exchange rates: every Sunday). Safe to rerun |
+| [loaders/](../etl/loaders/) | Migrations, reference data, cleanup scripts | The migrations and the seed files: on every deploy. The cleanups and exchange rates: every Sunday. The airlines: once. All safe to rerun |
 | [collectors/](../etl/collectors/) | Flight prices, hotel prices | On a schedule: flights daily, hotels twice a month |
+| [backup/](../etl/backup/) | `backup` (to S3) and `restore` ([cloud.md](cloud.md#backups)) | The backup every night; the restore by hand |
 | [tools/](../etl/tools/) | `discover_destinations` | By hand, when choosing new destinations |
 
 The loaders and the flights collector write differently on purpose. A loader upserts
@@ -29,7 +30,7 @@ or Ctrl+C partway through keeps what was collected. The API has its own pool
 `DB_URL`, `TRAVELPAYOUTS_TOKEN` (and optional `TRAVELPAYOUTS_MARKER`), `SERPAPI_KEY`. On Lambda
 there's no `.env`: with `SSM_PARAMETER_PATH` set, `config.py` first loads every SSM Parameter
 Store parameter under that path into the environment (`/vacation-budget/api/DB_URL` becomes
-`DB_URL`).
+`DB_URL`). The backup's `BACKUP_BUCKET` isn't a secret, so Terraform sets it on the function directly.
 
 **On Lambda** a scheduled job runs through one entry point, [lambda_jobs.py](../etl/lambda_jobs.py):
 the event names the job (`{"job": "flights", "shard": 0}`) and it calls that job's `main()`, the
@@ -59,15 +60,17 @@ log line in CloudWatch's Embedded Metric Format: JSON that CloudWatch turns into
 `Errors`, email through SNS:
 
 - **a job failed**: it raised or timed out;
-- **a flights run inserted 0 rows**: every request failed (a revoked token), or Travelpayouts had
-  no new prices; the summary line's request errors tell which;
-- **a hotels run updated 0 destinations**: the same, for SerpApi;
+- **a flights run inserted 0 rows**: every request failed (a revoked token), the result links stopped
+  carrying `search_date`, or Travelpayouts had no new prices; the summary line's counts tell which;
+- **a hotels run updated 0 destinations**: the SerpApi quota ran out ("0 searches left" in the log),
+  or every search failed or came back without prices. A rejected key fails the job instead;
 - **no flights run, or no backup, in 25 hours**: a run that never happened leaves no metric at
   all, and these alarms count missing data as a failure (25, not 24: the night the clocks go back,
   the runs are 25 hours apart). They email again when a run reports.
 
 A hotels run that never happened isn't caught: runs are two weeks apart, longer than an alarm can
-look back. The function's logs are kept 14 days.
+look back. Nor is a missed run of the exchange rates or the cleanups. The function's logs are kept
+14 days.
 
 ## Setting up a database
 
@@ -227,8 +230,9 @@ uv run python -m etl.loaders.cleanup_old_searches
   price that's months out of date.
 - **`cleanup_old_searches`** deletes saved searches older than 30 days, and their results with
   them (`ON DELETE CASCADE`). 30 days is also the session cookie's lifetime, counted from the last
-  visit (`SESSION_MAX_AGE` in [api/deps.py](../api/deps.py)): a browser away that long has a new
-  session and can't reach its old searches, and one that keeps coming back sees its last 30 days.
+  search or look at the history (`SESSION_MAX_AGE` in [api/deps.py](../api/deps.py)): a browser away
+  that long has a new session and can't reach its old searches, and one that keeps coming back sees
+  its last 30 days.
 
 The history itself is only in the database; the browser holds just the session id cookie.
 

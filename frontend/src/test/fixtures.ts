@@ -34,12 +34,13 @@ export function estimate(overrides: Partial<Schemas["DestinationEstimate"]> = {}
     flight_out_date: DEPART,
     flight_return_date: RETURN,
     matched_nights: 7,
-    flight_price_amount: 700, // per traveler; the totals are for two
-    flight_total_amount: 1400,
+    flight_total_amount: 1400, // the totals are for two
     hotel_total_amount: 2100,
     total_estimate_amount: 3500,
     flight_seen_on: "2026-10-10",
     hotel_price_age_days: 3,
+    previous_total_amount: null,
+    is_new: false,
     ...overrides,
   };
 }
@@ -53,6 +54,7 @@ export function estimateResponse(overrides: Partial<Schemas["EstimateResponse"]>
     search_id: 41,
     currency: "ILS",
     budget_amount: 8000,
+    previous_search_at: null,
     tiers: {
       budget: tier([estimate({ hotel_total_amount: 1200, total_estimate_amount: 2600 })]),
       average: tier([estimate()]),

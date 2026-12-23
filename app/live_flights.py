@@ -60,8 +60,10 @@ def fetch_live_flight_options(origin_iata, destination_iata, depart_date, return
         return None
 
     # It's an outside answer to an exact-date question: drop anything for
-    # other dates rather than show it as an exact match.
-    return [o for o in options if (o["depart_date"], o["return_date"]) == (depart_date, return_date)]
+    # other dates rather than show it as an exact match. Sorted here too: the
+    # page shows the first few, so an answer out of order would hide the cheapest.
+    exact = [o for o in options if (o["depart_date"], o["return_date"]) == (depart_date, return_date)]
+    return sorted(exact, key=lambda o: o["price_usd"])
 
 
 def _parse(result):

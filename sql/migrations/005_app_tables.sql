@@ -22,8 +22,7 @@ CREATE TABLE search_queries (
         CHECK (hotel_tier IN ('budget', 'average', 'luxury')),
     -- Whether estimate_all_tiers found an exact depart/return date
     -- match for this search (vs falling back to nearest-available dates for
-    -- everyone). Recorded with the search; no page shows it.
-    -- NULL for rows predating this column: precision at the time is unknown.
+    -- everyone). Not written any more, since nothing read it: NULL on new rows.
     exact_dates_only           BOOLEAN,
     created_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT chk_search_queries_return_after_depart CHECK (return_date > depart_date)
@@ -33,7 +32,8 @@ CREATE TABLE search_results (
     search_result_id             BIGSERIAL PRIMARY KEY,
     search_query_id               BIGINT NOT NULL REFERENCES search_queries(search_query_id) ON DELETE CASCADE,
     destination_id                 INTEGER NOT NULL REFERENCES destinations(destination_id),
-    estimated_flight_usd          NUMERIC(10,2),
+    -- The flight, the hotel and the airline aren't written any more either.
+    estimated_flight_usd         NUMERIC(10,2),
     estimated_hotel_usd           NUMERIC(10,2),
     estimated_total_usd           NUMERIC(10,2),
     within_budget                 BOOLEAN,
@@ -42,5 +42,6 @@ CREATE TABLE search_results (
 );
 
 -- Used by get_recent_searches (/history) to find each search's cheapest
--- result, and by ON DELETE CASCADE above when a search_queries row is deleted.
+-- result, by get_previous_results, and by ON DELETE CASCADE above when a
+-- search_queries row is deleted.
 CREATE INDEX idx_search_results_query ON search_results(search_query_id);

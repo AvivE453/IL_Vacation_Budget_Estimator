@@ -541,6 +541,16 @@ fieldset.field {
   font-size: 0.95rem;
 }
 
+/* What changed since the previous search, above the results. */
+.changes {
+  margin-block: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 .updating {
   color: var(--muted);
   font-style: italic;
@@ -555,7 +565,8 @@ fieldset.field {
   white-space: nowrap;
 }
 
-.tag-fresh {
+.tag-fresh,
+.tag-cheaper {
   background: var(--green-light);
   color: var(--green-dark);
 }
@@ -565,7 +576,8 @@ fieldset.field {
   color: var(--white);
 }
 
-.tag-all {
+.tag-all,
+.tag-new {
   background: var(--accent-light);
   color: var(--accent);
 }
@@ -1141,6 +1153,14 @@ tbody tr:hover {
 
 .card-price small {
   color: var(--muted);
+}
+
+/* On a line of its own, under the price it's about. */
+.card-price .tag {
+  display: block;
+  width: fit-content;
+  margin-block-start: 0.35rem;
+  font-size: 0.85rem;
 }
 
 .card-left {

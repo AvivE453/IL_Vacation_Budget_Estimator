@@ -65,10 +65,10 @@ export default function DestinationPage() {
     travelers: Number(searchParams.get("travelers") ?? 1),
     rooms: Number(searchParams.get("rooms") ?? 1),
   };
-  // The API never sees the tier, so a hand-edited URL is checked here.
+  // The API never sees the tier or the budget, so a hand-edited URL is checked here.
   const tier = TIERS.find((option) => option === searchParams.get("tier")) ?? "average";
-  const budgetParam = searchParams.get("budget");
-  const budget = budgetParam === null ? null : Number(budgetParam);
+  const budgetParam = Number(searchParams.get("budget"));
+  const budget = Number.isFinite(budgetParam) && budgetParam > 0 ? budgetParam : null;
   const path = { destination_id: destinationId };
   const ready = Number.isInteger(destinationId) && query.depart_date !== "" && query.return_date !== "";
 

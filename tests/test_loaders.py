@@ -1,11 +1,33 @@
 import datetime
+import json
 import uuid
 
-from etl.loaders import load_destinations_seed
+import psycopg2
+import requests
+
+from etl.loaders import load_destinations_seed, refresh_exchange_rates
 from etl.loaders.cleanup_old_flights import cleanup_old_flights
 from etl.loaders.cleanup_old_hotels import cleanup_old_hotels
 from etl.loaders.cleanup_old_searches import cleanup_old_searches
 from tests.factories import add_flight, add_hotel, add_saved_search
+
+
+def test_exchange_rates_are_stored_as_dollars_per_unit_and_replaced_by_the_next_run(committing_db, monkeypatch):
+    def refresh(shekels_per_dollar, date):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps({"date": date, "rates": {"ILS": shekels_per_dollar}}).encode()
+        monkeypatch.setattr(refresh_exchange_rates.requests, "get", lambda *args, **kwargs: response)
+        refresh_exchange_rates.main()
+        conn = psycopg2.connect(committing_db)
+        with conn, conn.cursor() as cur:
+            cur.execute("SELECT currency_code, usd_per_unit::float, as_of_date::text FROM exchange_rates ORDER BY 1")
+            rows = cur.fetchall()
+        conn.close()
+        return rows
+
+    assert refresh(4.0, "2026-12-01") == [("ILS", 0.25, "2026-12-01"), ("USD", 1, "2026-12-01")]
+    assert refresh(5.0, "2026-12-08") == [("ILS", 0.2, "2026-12-08"), ("USD", 1, "2026-12-08")]
 
 
 def active_iata_codes(cur):

@@ -27,7 +27,8 @@ SESSION_MAX_AGE = datetime.timedelta(days=30)
 
 # Anonymous per-browser id scoping /history - no login, just a cookie. It
 # holds only a random UUID - nothing to tamper with, and another browser's id
-# can't be guessed - so it isn't signed. Re-set on every response, so the 30 days count from the last visit.
+# can't be guessed - so it isn't signed. Re-set by every route that uses it (searching, and
+# listing past searches), so the 30 days count from the last of those.
 def session_id(request: Request, response: Response) -> str:
     value = request.cookies.get(SESSION_COOKIE) or str(uuid.uuid4())
     response.set_cookie(

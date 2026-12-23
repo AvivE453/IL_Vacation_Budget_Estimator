@@ -218,7 +218,7 @@ export interface components {
             nights: number;
             /**
              * Flight Amount
-             * @description One traveler's cheapest round trip on file for these exact dates
+             * @description One traveler's cheapest round trip for these exact dates, among the prices seen on the newest day any was seen
              */
             flight_amount: number;
             /** @description Every traveler's flight + every room for these nights, per hotel tier; null when the tier has no hotel price */
@@ -308,11 +308,6 @@ export interface components {
              */
             matched_nights: number;
             /**
-             * Flight Price Amount
-             * @description One traveler's round trip
-             */
-            flight_price_amount: number;
-            /**
              * Flight Total Amount
              * @description Every traveler's round trip
              */
@@ -338,6 +333,16 @@ export interface components {
              * @description Days since the city's hotel prices were collected
              */
             hotel_price_age_days: number;
+            /**
+             * Previous Total Amount
+             * @description total_estimate_amount in the search of previous_search_at, at today's exchange rate; null when that search didn't have this destination on these flight dates, and always null in the tiers that weren't requested
+             */
+            previous_total_amount: number | null;
+            /**
+             * Is New
+             * @description true when the search of previous_search_at didn't have this destination; always false in the tiers that weren't requested
+             */
+            is_new: boolean;
         };
         /** DestinationSearchRequest */
         DestinationSearchRequest: {
@@ -444,6 +449,11 @@ export interface components {
              * @description null when the budget currency has no exchange rate - results are then not filtered by budget
              */
             budget_amount: number | null;
+            /**
+             * Previous Search At
+             * @description When this browser last ran this same search on an earlier day, which the requested tier is compared to; null when it didn't, or found nothing then
+             */
+            previous_search_at: string | null;
             tiers: components["schemas"]["TierEstimates"];
         };
         /** FlightOption */

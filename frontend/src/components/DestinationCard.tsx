@@ -15,6 +15,7 @@ import {
   travelers,
 } from "../format";
 import { destinationUrl, type TripSearch } from "../links";
+import { priceChange } from "../priceChange";
 import { FLIGHT_STALE_AFTER_DAYS, HOTEL_STALE_AFTER_DAYS } from "./AgeTag";
 import PhotoCredit from "./PhotoCredit";
 
@@ -37,6 +38,7 @@ export default function DestinationCard({ estimate, destination, search, currenc
   const flightAge = daysSince(estimate.flight_seen_on);
   const hotelAge = estimate.hotel_price_age_days;
   const stale = flightAge > FLIGHT_STALE_AFTER_DAYS || hotelAge > HOTEL_STALE_AFTER_DAYS;
+  const change = priceChange(estimate) ?? 0;
 
   return (
     <article className="destination-card">
@@ -71,6 +73,8 @@ export default function DestinationCard({ estimate, destination, search, currenc
             {search.travelers > 1 && (
               <small>{money(estimate.total_estimate_amount / search.travelers, currency)} לאדם</small>
             )}
+            {change < 0 && <div className="tag tag-cheaper">ירד ב-{money(-change, currency)}</div>}
+            {estimate.is_new && <div className="tag tag-new">חדש ברשימה</div>}
           </div>
           {budget !== null && (
             <div className="card-left">

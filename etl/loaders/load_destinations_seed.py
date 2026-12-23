@@ -1,4 +1,5 @@
-# One-time load of sql/seed/destinations_seed.csv into the destinations crosswalk table.
+# Loads sql/seed/destinations_seed.csv into the destinations crosswalk table.
+# Safe to rerun: every deploy does.
 #
 # Run with: uv run python -m etl.loaders.load_destinations_seed
 

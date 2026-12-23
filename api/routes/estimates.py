@@ -32,8 +32,9 @@ class EstimateRequest(BaseModel):
     origin_iata: str
     depart_date: datetime.date
     return_date: datetime.date
-    # search_queries.budget_amount is NUMERIC(10,2), so 10^8 and up can't be stored.
-    budget_amount: float = Field(gt=0, lt=100_000_000)
+    # The smallest and largest amounts search_queries.budget_amount can hold: it's NUMERIC(10,2) and
+    # above 0, and it rounds, so 0.001 would become 0 and 99,999,999.999 would become 10^8.
+    budget_amount: float = Field(ge=0.01, le=99_999_999.99)
     budget_currency: Currency = "ILS"
     hotel_tier: HotelTier = Field(
         default="average", description="The tier saved to history; the response always has all three"
@@ -60,12 +61,20 @@ class DestinationEstimate(BaseModel):
     matched_nights: int = Field(
         description="Nights of the matched flight, which the hotel is priced for - may differ from the request"
     )
-    flight_price_amount: float = Field(description="One traveler's round trip")
     flight_total_amount: float = Field(description="Every traveler's round trip")
     hotel_total_amount: float = Field(description="Every room, for matched_nights")
     total_estimate_amount: float = Field(description="Flights + hotel, for the whole party")
     flight_seen_on: datetime.date = Field(description="The day a real Aviasales search last saw this flight price")
     hotel_price_age_days: int = Field(description="Days since the city's hotel prices were collected")
+    previous_total_amount: float | None = Field(
+        description="total_estimate_amount in the search of previous_search_at, at today's exchange rate;"
+        " null when that search didn't have this destination on these flight dates, and always null in the tiers"
+        " that weren't requested"
+    )
+    is_new: bool = Field(
+        description="true when the search of previous_search_at didn't have this destination; always false in the"
+        " tiers that weren't requested"
+    )
 
 
 class TierEstimate(BaseModel):
@@ -91,6 +100,10 @@ class EstimateResponse(BaseModel):
     budget_amount: float | None = Field(
         description="null when the budget currency has no exchange rate - results are then not filtered by budget"
     )
+    previous_search_at: datetime.datetime | None = Field(
+        description="When this browser last ran this same search on an earlier day, which the requested tier is"
+        " compared to; null when it didn't, or found nothing then"
+    )
     tiers: TierEstimates
 
 
@@ -107,6 +120,7 @@ def create_estimate(body: EstimateRequest, cur: Cursor, session_id: SessionId) -
         search_id=search.search_query_id,
         currency=search.display_currency,
         budget_amount=search.budget_amount_display,
+        previous_search_at=search.previous_search_at,
         tiers=TierEstimates(
             **{
                 tier: TierEstimate(

@@ -73,6 +73,26 @@ def test_bad_token_fails_without_retrying(monkeypatch):
     assert len(calls) == 1
 
 
+def test_a_call_that_keeps_failing_is_counted_and_the_run_goes_on(cur, monkeypatch):
+    asked = []
+
+    def get(url, params, headers, timeout):
+        asked.append(params["departure_at"])
+        if params["departure_at"] == "2030-06":
+            return FakeResponse(503)
+        return FakeResponse(200, body={"data": [ROUND_TRIP]})
+
+    monkeypatch.setattr(flights_collector.requests, "get", get)
+    monkeypatch.setattr(flights_collector.fetch_round_trips.retry, "sleep", lambda seconds: None)
+    counters = new_counters()
+
+    for month in ("2030-06", "2030-07"):
+        flights_collector.collect_destination_months(cur, bcn_id(cur), "BCN", month, month, counters)
+
+    assert asked == ["2030-06", "2030-06", "2030-06", "2030-07"]
+    assert (counters["errors"], counters["inserted"]) == (1, 1)
+
+
 # A failed request's message holds its whole URL, and the collector prints it
 # to the Lambda log: the token goes in a header so it's never in the URL
 # (found by testing an alarm with a wrong token).

@@ -13,6 +13,7 @@ import {
   travelers,
 } from "../format";
 import type { LastSearch } from "../lastSearch";
+import { changesSince } from "../priceChange";
 import DestinationCard from "./DestinationCard";
 
 type Props = LastSearch & {
@@ -30,6 +31,7 @@ export default function EstimateResults({ request, response, tier, onTierChange,
   const travelerCount = request.travelers ?? 1;
   const roomCount = request.rooms ?? 1;
   const roomNote = crowdedRoomNote(travelerCount, roomCount);
+  const changes = changesSince(response.previous_search_at, chosen.destinations);
   const tripSearch = {
     ...request,
     currency: request.budget_currency,
@@ -75,6 +77,7 @@ export default function EstimateResults({ request, response, tier, onTierChange,
             מוצגים רק יעדים שיש להם גם מחיר טיסה וגם מחיר מלון.
           </p>
           {roomNote && <p className="note">{roomNote}</p>}
+          {changes && <p className="changes">{changes}</p>}
           <div className="card-grid">
             {chosen.destinations.map((d, index) => (
               <DestinationCard

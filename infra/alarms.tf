@@ -52,7 +52,7 @@ resource "aws_cloudwatch_metric_alarm" "job_failed" {
 
 # API Gateway's count of 5xx responses, not the API function's Errors: when
 # the database fails, FastAPI catches the exception and answers 500, so for
-# Lambda the invocation succeeded. 4.3's dead-connection 500 is in this metric.
+# Lambda the invocation succeeded.
 resource "aws_cloudwatch_metric_alarm" "api_errors" {
   alarm_name        = "vacation-budget-api-5xx"
   alarm_description = "The API answered with a 5xx error. The traceback is in the log group /aws/lambda/vacation-budget-api; a database error usually means Neon or the DB_URL in SSM."
@@ -75,10 +75,11 @@ resource "aws_cloudwatch_metric_alarm" "api_errors" {
 # A flights run that inserted nothing. It isn't an error to Lambda: a revoked
 # token fails every request, and the collector counts them and finishes. It
 # can also happen with nothing broken, if no price changed (measured runs
-# insert 90-2,400), so the email names both causes.
+# insert 90-2,400), or if the result links stop carrying the search date a price
+# can't be stored without, so the email tells the causes apart.
 resource "aws_cloudwatch_metric_alarm" "flights_inserted_nothing" {
   alarm_name        = "vacation-budget-flights-inserted-nothing"
-  alarm_description = "A flights run inserted 0 rows. In its summary line (log group /aws/lambda/vacation-budget-jobs): many request errors mean the Travelpayouts token or API failed; 0 request errors mean Travelpayouts returned no new prices."
+  alarm_description = "A flights run inserted 0 rows. In its summary line (log group /aws/lambda/vacation-budget-jobs): many request errors mean the Travelpayouts token or API failed; many prices with no search date mean the result links changed; neither means Travelpayouts returned no new prices."
 
   namespace   = local.metrics_namespace
   metric_name = "FlightsInserted"
@@ -156,7 +157,7 @@ resource "aws_cloudwatch_metric_alarm" "no_backup" {
 # never happened isn't caught here (no_flights_run covers a broken scheduler).
 resource "aws_cloudwatch_metric_alarm" "hotels_updated_nothing" {
   alarm_name        = "vacation-budget-hotels-updated-nothing"
-  alarm_description = "A hotels run updated 0 destinations. In its summary line (log group /aws/lambda/vacation-budget-jobs): request errors mean the SerpApi key or quota failed; \"no priced results\" for every city means SerpApi returned no prices."
+  alarm_description = "A hotels run updated 0 destinations. In its log (log group /aws/lambda/vacation-budget-jobs): \"0 searches left\" means the SerpApi quota ran out; request errors mean the searches failed; \"no priced results\" for every city means SerpApi returned no prices. A rejected key fails the whole run instead (job-failed)."
 
   namespace   = local.metrics_namespace
   metric_name = "HotelsUpdated"

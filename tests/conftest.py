@@ -69,6 +69,7 @@ def committing_db(test_db_url, monkeypatch):
     with conn, conn.cursor() as c:
         c.execute("DELETE FROM flight_price_observations")
         c.execute("DELETE FROM hotel_prices")
+        c.execute("DELETE FROM exchange_rates")
     conn.close()
 
 

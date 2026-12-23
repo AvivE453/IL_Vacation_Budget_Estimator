@@ -80,9 +80,15 @@ export function daysAgo(days: number | null): string {
 // "היום, 16:55", "אתמול, 16:55", then "לפני 3 ימים": the hour helps only to tell recent ones apart.
 export function whenDone(isoTimestamp: string): string {
   const d = new Date(isoTimestamp);
-  const days = daysSince(toIsoDate(d.getFullYear(), d.getMonth(), d.getDate()));
+  const days = daysSince(localDate(isoTimestamp));
   const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   return days < 2 ? `${daysAgo(days)}, ${time}` : daysAgo(days);
+}
+
+// "2026-10-11T22:30:00Z" -> "2026-10-12": the date in the browser's time zone.
+export function localDate(isoTimestamp: string): string {
+  const d = new Date(isoTimestamp);
+  return toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 export function daysSince(isoDate: string): number {

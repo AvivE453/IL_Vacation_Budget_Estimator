@@ -8,12 +8,13 @@ export default function Layout() {
   const navigationType = useNavigationType();
 
   // A new page opens at its top. Back and Forward (POP) are left to the browser,
-  // which returns to where the page was scrolled.
+  // which returns to where the page was scrolled. Only pathname is a dependency: picking a hotel
+  // tier or a date changes navigationType too, on the same page.
   useLayoutEffect(() => {
     if (navigationType !== "POP") {
       window.scrollTo(0, 0);
     }
-  }, [pathname, navigationType]);
+  }, [pathname]);
 
   return (
     <>

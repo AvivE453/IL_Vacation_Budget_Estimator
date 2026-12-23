@@ -10,10 +10,11 @@ MAX_DATE_DRIFT_DAYS = 4
 # departure and return dates: 7 x 7 date pairs.
 DATE_GRID_DAYS = 3
 
-# The flights a trip can use, shared by estimate_all_tiers and
-# get_collected_flight_options so the ranking and the destination view pick
-# the same flight. For each destination, within MAX_DATE_DRIFT_DAYS of the
-# requested dates and not already departed:
+# The flights a trip can use, shared by estimate_all_tiers,
+# get_collected_flight_options and get_date_grid so the ranking, the
+# destination view and its date grid agree. For each destination, within
+# max_drift days of the requested dates (MAX_DATE_DRIFT_DAYS; DATE_GRID_DAYS
+# for the grid) and not already departed:
 #   1. each distinct flight (airline, stops each way, times) once, at the price
 #      seen most recently - an older price for the same flight is outdated. Those
 #      don't pin down one offer (the same times can come with another
@@ -22,10 +23,11 @@ DATE_GRID_DAYS = 3
 #      the newer price wins even when pricier. The collector gets only the
 #      cheapest flight per date pair, so a newer, pricier one there most
 #      likely means the cheaper one is gone (decided 2026-10-12: newer over
-#      cheaper). Measured from that newest price, not from today: the
-#      collector runs by hand, so a quiet fortnight must not empty every
-#      result.
-# Callers then pick the nearest dates and, among those, the cheapest.
+#      cheaper). Measured from that newest price, not from today: a
+#      failed collection run isn't retried, and a quiet fortnight must not
+#      empty every result.
+# The first two then pick the nearest dates and, among those, the cheapest; the
+# grid takes the cheapest of each date pair.
 _FRESH_FLIGHTS_CTES = """
     flight_candidates AS (
         SELECT f.*,
@@ -160,7 +162,6 @@ def _priced_candidates(cur, origin_iata, depart_date, return_date, travelers, ro
             SELECT
                 d.destination_id, d.city_name, d.city_name_he,
                 t.hotel_tier,
-                lf.flight_total_usd AS flight_price_usd,
                 lf.flight_total_usd * %(travelers)s AS flight_total_usd,
                 lf.flight_out_date,
                 lf.flight_return_date,
@@ -224,35 +225,31 @@ def _apply_estimate_rules(rows, depart_date, return_date, budget_amount_usd):
 # Logs one search into search_queries; returns its id for insert_search_results.
 def insert_search_query(
     cur, session_id, origin_iata, depart_date, return_date, budget_amount, budget_currency,
-    hotel_tier="average", exact_dates_only=None, travelers=1, rooms=1, destination_id=None,
+    hotel_tier="average", travelers=1, rooms=1, destination_id=None,
 ):
     cur.execute(
         """
         INSERT INTO search_queries
             (session_id, origin_iata, depart_date, return_date,
-             budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms, destination_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+             budget_amount, budget_currency, hotel_tier, travelers, rooms, destination_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING search_query_id
         """,
         (
             session_id, origin_iata, depart_date, return_date,
-            budget_amount, budget_currency, hotel_tier, exact_dates_only, travelers, rooms, destination_id,
+            budget_amount, budget_currency, hotel_tier, travelers, rooms, destination_id,
         ),
     )
     return cur.fetchone()["search_query_id"]
 
 
-# Logs one search_results row per destination estimate - costs and airline,
-# frozen as they were at search time.
+# Logs one search_results row per destination estimate, its total frozen as
+# it was at search time.
 def insert_search_results(cur, search_query_id, estimates):
     rows = [
         (
-            search_query_id,
-            e["destination_id"],
-            e["flight_total_usd"],
-            e["hotel_total_usd"],
-            e["total_estimate_usd"],
-            e["airline_code"],
+            search_query_id, e["destination_id"], e["total_estimate_usd"],
+            e["flight_out_date"], e["flight_return_date"],
         )
         for e in estimates
     ]
@@ -261,16 +258,43 @@ def insert_search_results(cur, search_query_id, estimates):
         cur,
         """
         INSERT INTO search_results
-            (search_query_id, destination_id, estimated_flight_usd, estimated_hotel_usd,
-             estimated_total_usd, airline_code)
+            (search_query_id, destination_id, estimated_total_usd, flight_out_date, flight_return_date)
         VALUES %s
         """,
         rows,
-        # search_results.airline_code has an FK to airlines, and some collected
-        # flights carry codes that aren't in it (H3, BER, ...): those are stored
-        # as NULL instead of failing the whole search's insert.
-        template="(%s, %s, %s, %s, %s, (SELECT airline_code FROM airlines WHERE airline_code = %s))",
     )
+
+
+# What this same search found the last time this browser ran it on an earlier
+# day (Israel's); no rows when it didn't, or when that run found nothing. Not
+# simply the last run: running it twice in a row would compare it to itself.
+def get_previous_results(
+    cur, session_id, origin_iata, depart_date, return_date, budget_amount, budget_currency,
+    hotel_tier, travelers, rooms,
+):
+    cur.execute(
+        """
+        WITH previous_run AS (
+            SELECT search_query_id, created_at
+            FROM search_queries
+            WHERE session_id = %s AND origin_iata = %s AND depart_date = %s AND return_date = %s
+              AND budget_amount = %s::numeric(10,2)  -- rounded as it was when saved
+              AND budget_currency = %s AND hotel_tier = %s AND travelers = %s AND rooms = %s
+              AND destination_id IS NULL
+              AND (created_at AT TIME ZONE 'Asia/Jerusalem')::date < (now() AT TIME ZONE 'Asia/Jerusalem')::date
+            ORDER BY created_at DESC
+            LIMIT 1
+        )
+        SELECT pr.created_at, sr.destination_id, sr.estimated_total_usd, sr.flight_out_date, sr.flight_return_date
+        FROM previous_run AS pr
+        JOIN search_results AS sr ON sr.search_query_id = pr.search_query_id
+        """,
+        (
+            session_id, origin_iata, depart_date, return_date,
+            budget_amount, budget_currency, hotel_tier, travelers, rooms,
+        ),
+    )
+    return cur.fetchall()
 
 
 # Scoped to one anonymous browser session - there are no user accounts,

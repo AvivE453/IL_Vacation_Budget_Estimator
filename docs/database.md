@@ -125,13 +125,19 @@ hotel search per user search would use up the monthly quota.
 
 | Table | One row is | Holds |
 |---|---|---|
-| `search_queries` | One search a user ran | Origin, the one destination (`NULL` for all of them), dates, budget and currency, hotel tier, travelers, rooms, and whether the results were exact-date matches |
-| `search_results` | One destination in that search's results | Flight, hotel and total estimate in USD, and the airline |
+| `search_queries` | One search a user ran | Origin, the one destination (`NULL` for all of them), dates, budget and currency, hotel tier, travelers and rooms |
+| `search_results` | One destination in that search's results | Its total estimate in USD, and the dates of the flight it's for |
+
+Four more columns were never read, so new rows leave them `NULL` until a migration drops them:
+`exact_dates_only` in the first table; `estimated_flight_usd`, `estimated_hotel_usd` and `airline_code` in
+the second.
 
 - **History without accounts.** `session_id` is a random UUID kept in a cookie for 30 days from
-  the last visit. A browser's history shows only its own searches.
+  the last search or look at the history. A browser's history shows only its own searches.
 - **Frozen values.** Results are stored as they were at search time. The history shows how many there
-  were and the cheapest at its price then, not a recalculation on today's prices.
+  were and the cheapest at its price then, not a recalculation on today's prices. Running the search
+  again compares every destination to them ([api.md](api.md#saving-a-search-and-the-history)). They
+  can't be worked out later: hotel prices are overwritten on every collection.
 - **Only the chosen tier is saved.** A search computes all three hotel tiers so the interface can
   switch between them, but only the one the user picked is written.
 - **`ON DELETE CASCADE`.** Deleting a search deletes its results.
@@ -151,8 +157,7 @@ The database checks its own data rather than trusting the code that writes it:
 - **Foreign keys** for every reference that must exist: a flight's destination and airports, a
   hotel price's destination, a result's search. There is one deliberate exception:
   `flight_price_observations.airline_code` has no FK. A flight from an airline missing from the
-  reference list is still stored, and shows its raw code. `search_results.airline_code` does have
-  an FK, and its insert stores `NULL` for an unknown code.
+  reference list is still stored, and shows its raw code.
 - **`CHECK`s** for every value with a valid range: prices above zero, the return after the
   departure, the known `source` and tier values, and the traveler and room limits.
 - **`NULL` means unknown, never zero.** A missing hotel price or a missing flight is a `NULL` that
@@ -166,7 +171,7 @@ Every primary key and unique constraint has its own index. Beyond those there ar
 | Index | Used by |
 |---|---|
 | `idx_flight_obs_depart_date` | The estimate query, which looks for flights within ±4 days of the requested departure. The condition is written as a plain `BETWEEN` so the index can be used |
-| `idx_search_results_query` | The history: each search's result count and cheapest result |
+| `idx_search_results_query` | The history: each search's result count and cheapest result; and the previous results a repeated search is compared to |
 
 `uq_flight_obs` leads with `destination_id`, so it also serves per-destination lookups, such as
 the data-quality page's flight count per destination, with no extra index.
@@ -199,4 +204,4 @@ AWS, after that morning's collection ([etl.md](etl.md)):
 |---|---|
 | `cleanup_old_flights` | Flights whose return date is more than 3 months past |
 | `cleanup_old_hotels` | Hotel prices not refreshed in 3 months: the destination shows a missing hotel price until it's collected again |
-| `cleanup_old_searches` | Searches older than 30 days, the session cookie's lifetime: no browser can open them anymore |
+| `cleanup_old_searches` | Searches older than 30 days, the session cookie's lifetime, with their results. A browser that keeps coming back sees its last 30 days |

@@ -42,7 +42,8 @@ TIER_SAMPLE_SIZE = 10
 # raising this later costs PAGES searches per city again, not just the new pages.
 PAGES = 1
 
-# Default cap per run, leaving room in the 250/month for retries and testing.
+# Default cap for a run by hand. The schedule (infra/jobs.tf) sets its own and
+# uses most of the 250/month, so a full run on top leaves a scheduled one short.
 DEFAULT_MAX_SEARCHES_PER_RUN = 120
 
 

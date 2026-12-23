@@ -41,6 +41,35 @@ def searched_cities(committing_db, monkeypatch):
     return searched
 
 
+def test_a_refresh_replaces_the_citys_row_and_marks_it_fresh(searched_cities, committing_db, monkeypatch):
+    monkeypatch.setattr(hotels_collector, "fetch_searches_left", lambda: 250)
+    conn = psycopg2.connect(committing_db)
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO hotel_prices (destination_id, avg_price_per_night_usd, sample_size, loaded_at)
+            SELECT destination_id, 1, 1, CASE iata_code WHEN 'BCN' THEN '2020-01-01' ELSE now() END
+            FROM destinations WHERE is_active
+            """
+        )
+
+    hotels_collector.main(max_searches=1)
+
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT avg_price_per_night_usd, min_price_per_night_usd, sample_size,
+                   avg_price_budget_tier_usd, avg_price_luxury_tier_usd, loaded_at > now() - interval '1 hour'
+            FROM hotel_prices JOIN destinations USING (destination_id) WHERE iata_code = 'BCN'
+            """
+        )
+        rows = cur.fetchall()
+    conn.close()
+    assert searched_cities == ["Barcelona"]
+    # PROPERTIES: 80 and 100 are the cheaper half, 120 and 200 the dearer one.
+    assert rows == [(125, 80, 4, 90, 160, True)]
+
+
 def test_never_spends_more_searches_than_the_account_has_left(searched_cities, monkeypatch):
     monkeypatch.setattr(hotels_collector, "fetch_searches_left", lambda: 3)
 
@@ -123,3 +152,21 @@ def test_a_failed_quota_check_raises_without_the_key(monkeypatch):
 
     assert "secret-key" not in str(failure.value)
     assert failure.value.__cause__ is None and failure.value.__suppress_context__
+
+
+# An answer with an error status takes another path than no answer at all:
+# raise_for_status writes the message, from the URL that was really requested.
+def test_a_rejected_key_is_not_in_the_error(monkeypatch):
+    def rejecting_get(url, params, timeout):
+        response = requests.Response()
+        response.status_code = 401
+        response.url = requests.Request("GET", url, params=params).prepare().url
+        return response
+
+    monkeypatch.setattr(hotels_collector, "SERPAPI_KEY", "secret-key")
+    monkeypatch.setattr(hotels_collector.requests, "get", rejecting_get)
+
+    with pytest.raises(requests.HTTPError, match="401") as failure:
+        hotels_collector.fetch_searches_left()
+
+    assert "secret-key" not in str(failure.value)
