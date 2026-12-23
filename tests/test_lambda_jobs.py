@@ -145,6 +145,21 @@ def test_the_alarms_watch_exactly_the_metrics_the_jobs_print(calls, capsys):
     assert watched == printed
 
 
+# Lambda stamps an error with the time the run started, so the alarm must look
+# back further than the longest run, plus a period for the datapoint to arrive.
+def test_the_job_failed_alarm_looks_back_past_a_run_that_timed_out():
+    infra = Path(__file__).parent.parent / "infra"
+    alarm = re.search(r'"job_failed" \{(.*?)\n\}', (infra / "alarms.tf").read_text(), re.DOTALL).group(1)
+    timeout = int(re.search(r"^  timeout\s*=\s*(\d+)", (infra / "jobs.tf").read_text(), re.MULTILINE).group(1))
+    period, periods, to_alarm = (
+        int(re.search(rf"^  {name}\s*=\s*(\d+)", alarm, re.MULTILINE).group(1))
+        for name in ("period", "evaluation_periods", "datapoints_to_alarm")
+    )
+
+    assert period * periods > timeout + period
+    assert to_alarm == 1
+
+
 def test_a_job_that_fails_prints_no_metrics(monkeypatch, capsys):
     def crash(months):
         raise RuntimeError("database unreachable")

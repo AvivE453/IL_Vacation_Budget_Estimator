@@ -33,7 +33,7 @@ resource "aws_sns_topic_subscription" "alert_email" {
 # isn't an error here: the flights and hotels alarms below catch that.
 resource "aws_cloudwatch_metric_alarm" "job_failed" {
   alarm_name        = "vacation-budget-job-failed"
-  alarm_description = "A scheduled job (flights, hotels, backup, exchange rates or a cleanup) failed. Its traceback is in the log group /aws/lambda/vacation-budget-jobs."
+  alarm_description = "A scheduled job (flights, hotels, backup, exchange rates or a cleanup) failed. Its traceback is in the log group /aws/lambda/vacation-budget-jobs; a run that timed out has none, only a REPORT line with \"Status: timeout\"."
 
   namespace   = "AWS/Lambda"
   metric_name = "Errors"
@@ -41,7 +41,12 @@ resource "aws_cloudwatch_metric_alarm" "job_failed" {
   statistic   = "Sum"
   period      = 300
 
-  evaluation_periods  = 1
+  # One error in the last 30 minutes, not 5: Lambda stamps an error with the time
+  # the run started, so one that timed out reports it 15 minutes in the past. A
+  # 5-minute window missed a real one (2026-12-16). In return, a second failure
+  # within the window sends no email of its own.
+  evaluation_periods  = 6
+  datapoints_to_alarm = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
   threshold           = 1
   # Lambda sends no Errors datapoint while nothing runs: that's not a failure.

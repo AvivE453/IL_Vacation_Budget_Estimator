@@ -150,12 +150,16 @@ Every alarm emails through the SNS topic `vacation-budget-alerts`
 
 | Alarm | Fires when | First place to look |
 |---|---|---|
-| `job-failed` | A job raised or timed out (Lambda's `Errors`) | The traceback, in `/aws/lambda/vacation-budget-jobs` |
+| `job-failed` | A job raised or timed out (Lambda's `Errors`) | The traceback, in `/aws/lambda/vacation-budget-jobs`; a run that timed out has only a `REPORT` line with `Status: timeout` |
 | `api-5xx` | The API answered 5xx (API Gateway counts them: to Lambda, a FastAPI 500 is a success) | `/aws/lambda/vacation-budget-api`; a database error usually means Neon or its `DB_URL` |
 | `flights-inserted-nothing` | A flights run saved 0 rows | Its summary line: many request errors mean the Travelpayouts token or API; many prices with no search date, that the result links changed; neither, no new prices |
 | `hotels-updated-nothing` | A hotels run updated 0 cities | Its log: "0 searches left" means the SerpApi quota ran out; request errors, that the searches failed. A rejected key fires `job-failed` instead |
 | `no-flights-run` | No flights run reported in 25 hours | The schedules, then the function's log |
 | `no-backup` | No backup completed in 25 hours | The backup's log; `job-failed` usually fired too |
+
+`job-failed` looks back 30 minutes, because Lambda stamps an error with the time the run started: one
+that timed out reports it 15 minutes in the past. Jobs that fail within the same half hour send one
+email between them.
 
 The last two also email when they're back to OK, since there OK means a run reported again. They
 look back 25 hours, not 24, because the schedules are on Israel time and the night the clocks go
