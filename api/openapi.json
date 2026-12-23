@@ -950,8 +950,8 @@
           },
           "budget_amount": {
             "type": "number",
-            "exclusiveMaximum": 100000000.0,
-            "exclusiveMinimum": 0.0,
+            "maximum": 99999999.99,
+            "minimum": 0.01,
             "title": "Budget Amount"
           },
           "budget_currency": {
@@ -1037,8 +1037,8 @@
           },
           "budget_amount": {
             "type": "number",
-            "exclusiveMaximum": 100000000.0,
-            "exclusiveMinimum": 0.0,
+            "maximum": 99999999.99,
+            "minimum": 0.01,
             "title": "Budget Amount"
           },
           "budget_currency": {

@@ -172,7 +172,7 @@ test("more people than a room for two says the hotel price may be low", async ()
   expect(await screen.findByText(/מחיר המלון הוא לחדר לשני מבוגרים/)).toBeVisible();
 });
 
-test("each result is a card, cheapest first, with its country and what is left of the budget", async () => {
+test("each result is a card, cheapest first, with its country and what it saves of the budget", async () => {
   const rome = estimate({ destination_id: 8, city_name: "Rome", city_name_he: "רומא", total_estimate_amount: 3900 });
   answerEstimate(
     estimateResponse({ tiers: { budget: tier([]), average: tier([estimate(), rome]), luxury: tier([]) } }),
@@ -327,7 +327,15 @@ test("missing data is told apart from an empty result because of the budget", as
 test("a 422 shows what's wrong with each field", async () => {
   answerEstimate(
     HttpResponse.json(
-      { detail: [{ loc: ["body", "budget_amount"], msg: "Input should be greater than 0", type: "greater_than" }] },
+      {
+        detail: [
+          {
+            loc: ["body", "budget_amount"],
+            msg: "Input should be greater than or equal to 0.01",
+            type: "greater_than_equal",
+          },
+        ],
+      },
       { status: 422 },
     ),
   );
@@ -335,7 +343,7 @@ test("a 422 shows what's wrong with each field", async () => {
   await fillDatesAndBudget(user);
   await search(user);
 
-  expect(await screen.findByText("התקציב: Input should be greater than 0")).toBeVisible();
+  expect(await screen.findByText("התקציב: Input should be greater than or equal to 0.01")).toBeVisible();
 });
 
 test("a failed search says so", async () => {

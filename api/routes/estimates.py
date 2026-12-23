@@ -32,8 +32,9 @@ class EstimateRequest(BaseModel):
     origin_iata: str
     depart_date: datetime.date
     return_date: datetime.date
-    # search_queries.budget_amount is NUMERIC(10,2), so 10^8 and up can't be stored.
-    budget_amount: float = Field(gt=0, lt=100_000_000)
+    # The smallest and largest amounts search_queries.budget_amount can hold: it's NUMERIC(10,2) and
+    # above 0, and it rounds, so 0.001 would become 0 and 99,999,999.999 would become 10^8.
+    budget_amount: float = Field(ge=0.01, le=99_999_999.99)
     budget_currency: Currency = "ILS"
     hotel_tier: HotelTier = Field(
         default="average", description="The tier saved to history; the response always has all three"

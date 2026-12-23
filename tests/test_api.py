@@ -6,7 +6,9 @@
 # JSON contract React will rely on - field names, types, and how gaps look.
 
 import datetime
+from contextlib import contextmanager
 
+import psycopg2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -64,6 +66,21 @@ def test_busy_database_is_503_not_500(client):
 
     assert response.status_code == 503
     assert response.headers["Retry-After"] == "1"
+
+
+# get_cursor commits when the route is done. If that ran after the answer was
+# sent, a search that was never saved would have been reported as saved.
+def test_a_failed_commit_is_a_500_not_a_200(cur, monkeypatch):
+    @contextmanager
+    def cursor_that_fails_to_commit():
+        yield cur
+        raise psycopg2.OperationalError("server closed the connection")
+
+    monkeypatch.setattr(deps_module, "get_cursor", cursor_that_fails_to_commit)
+
+    response = TestClient(app, raise_server_exceptions=False).get("/api/v1/health")
+
+    assert response.status_code == 500
 
 
 def test_origins_lists_israeli_airports(client):
@@ -159,6 +176,18 @@ def test_estimate_returns_all_three_tiers_in_the_budget_currency(client, cur):
     ]
     # Luxury: 300 + 7 * 250 = $2050 = 8200 ILS, over the 5000 ILS budget.
     assert body["tiers"]["luxury"] == {"exact_dates_only": False, "has_missing_data": False, "destinations": []}
+
+
+def test_a_search_without_a_rate_is_unfiltered_in_usd_and_saves_no_results(client, cur):
+    add_flight(cur, "BCN", DEPART, RETURN, price_usd=300)
+    add_hotel(cur, "BCN", avg_usd=100)
+
+    body = client.post("/api/v1/estimates", json=search_body(budget_amount=10, budget_currency="EUR")).json()
+
+    assert (body["currency"], body["budget_amount"]) == ("USD", None)
+    assert [d["total_estimate_amount"] for d in body["tiers"]["average"]["destinations"]] == [1000]
+    cur.execute("SELECT COUNT(*) AS n FROM search_results WHERE search_query_id = %s", (body["search_id"],))
+    assert cur.fetchone()["n"] == 0
 
 
 # Each traveler needs a seat; the rooms are shared. Barcelona: $300 a seat,
@@ -341,7 +370,9 @@ def test_searches_from_one_browser_share_a_session(client, cur):
         ({"return_date": DEPART.isoformat()}, None),  # model-level check: same-day return
         ({"depart_date": "2030-13-01"}, "depart_date"),
         ({"budget_amount": 0}, "budget_amount"),
+        ({"budget_amount": 0.001}, "budget_amount"),  # the column would round it to 0
         ({"budget_amount": 100_000_000}, "budget_amount"),
+        ({"budget_amount": 99_999_999.999}, "budget_amount"),  # and this one up, past its limit
         ({"budget_amount": "abc"}, "budget_amount"),
         ({"budget_currency": "GBP"}, "budget_currency"),
         ({"hotel_tier": "premium"}, "hotel_tier"),

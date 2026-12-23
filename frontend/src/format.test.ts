@@ -38,8 +38,10 @@ describe("addDays and nightsBetween", () => {
     ["2026-11-07", 7, "2026-11-14"],
     ["2026-12-29", 7, "2027-01-05"], // into the next year
     ["2028-02-28", 1, "2028-02-29"], // a leap day
-    ["2026-03-29", 1, "2026-03-30"], // Israel's clocks go forward the night before
     ["2026-11-07", -3, "2026-11-04"],
+    // Days that aren't 24 hours long in Israel, where counting hours lands on the wrong date.
+    ["2026-03-28", -1, "2026-03-27"], // the 27th has 23: the clocks go forward
+    ["2026-10-25", 1, "2026-10-26"], // the 25th has 25: they go back
   ])("%s + %i days = %s", (from, days, expected) => {
     expect(addDays(from, days)).toBe(expected);
     expect(nightsBetween(from, expected)).toBe(days);

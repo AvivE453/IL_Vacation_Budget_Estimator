@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A few real requests to the live site after a deploy: the API
-# reaches Neon, a search runs end to end, and an inner page loads on refresh.
+# reaches Neon, a search runs end to end, an inner page loads on refresh, and
+# the script it names is there (without it the page is blank, still with a 200).
 # Exits non-zero on the first failure, which turns CI's deploy job red.
 # Each run saves one search to Neon, like a visitor's would.
 #
@@ -34,3 +35,5 @@ check "health" 200 '"status":"ok"' "$site/api/v1/health"
 check "search" 200 '"search_id"' -X POST "$site/api/v1/estimates" -H "Content-Type: application/json" \
   -d "{\"origin_iata\": \"TLV\", \"depart_date\": \"$depart_date\", \"return_date\": \"$return_date\", \"budget_amount\": 20000, \"travelers\": 2}"
 check "inner page on refresh" 200 'id="root"' "$site/data-quality"
+script=$(grep -om1 '/assets/[^"]*\.js' "$body" || true)
+check "the page's script" 200 '/api/v1/estimates' "$site$script"

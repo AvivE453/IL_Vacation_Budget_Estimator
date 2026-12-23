@@ -12,6 +12,7 @@ import pytest
 from etl import lambda_jobs
 from etl.backup import backup
 from etl.collectors import flights_collector, hotels_collector
+from etl.loaders import cleanup_old_flights, cleanup_old_hotels, cleanup_old_searches, refresh_exchange_rates
 
 
 @pytest.fixture()
@@ -30,6 +31,10 @@ def calls(monkeypatch):
     monkeypatch.setattr(flights_collector, "main", flights)
     monkeypatch.setattr(hotels_collector, "main", hotels)
     monkeypatch.setattr(backup, "main", lambda: seen.append(("backup",)))
+    monkeypatch.setattr(refresh_exchange_rates, "main", lambda: seen.append(("exchange_rates",)))
+    monkeypatch.setattr(cleanup_old_flights, "main", lambda: seen.append(("cleanup_flights",)))
+    monkeypatch.setattr(cleanup_old_hotels, "main", lambda: seen.append(("cleanup_hotels",)))
+    monkeypatch.setattr(cleanup_old_searches, "main", lambda: seen.append(("cleanup_searches",)))
     return seen
 
 
@@ -65,6 +70,23 @@ def test_hotels_job_passes_its_search_cap(calls):
     lambda_jobs.handler({"job": "hotels", "max_searches": 1}, None)
 
     assert calls == [("hotels", 1)]
+
+
+# A job or a shard that no schedule sends never runs, and nothing reports it:
+# the other shard still counts as a flights run. So the events are read from
+# the schedules themselves and run.
+def test_every_job_and_every_flight_shard_is_scheduled(calls):
+    jobs_tf = (Path(__file__).parent.parent / "infra" / "jobs.tf").read_text()
+    events = [
+        {key: json.loads(value) for key, value in re.findall(r'(\w+) = ("\w+"|\d+)', event)}
+        for event in re.findall(r"input = \{(.*?)\}", jobs_tf)
+    ]
+
+    for event in events:
+        lambda_jobs.handler(event, None)
+
+    assert sorted(call[0] for call in calls) == sorted([*lambda_jobs.JOBS, "flights"])  # flights: once per shard
+    assert [call[1] for call in calls if call[0] == "flights"] == list(lambda_jobs.FLIGHT_SHARDS)
 
 
 def test_unknown_job_fails(calls):

@@ -15,6 +15,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 // Answers the trip and date-grid calls; returns the dates each call asked for.
@@ -137,6 +138,32 @@ test("an unknown tier in the URL falls back to the average hotel", async () => {
 
   expect(await screen.findByText("(900 ₪ ללילה)")).toBeVisible();
   expect(screen.getByRole("button", { name: "מלון ממוצע" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test.each([
+  ["budget=7500", true],
+  ["budget=abc", false],
+  ["budget=", false],
+  ["budget=-5", false],
+])("with %s in the URL, the budget is shown: %s", async (budget, shown) => {
+  answer(trip());
+  renderApp(TRIP_URL.replace("budget=7500", budget));
+
+  const heading = await screen.findByRole("heading", { name: "פריז, צרפת" });
+  expect(heading.parentElement!.textContent!.includes("תקציב")).toBe(shown);
+});
+
+// Opened by its URL, the page is a POP; the first press of a tier turns it into a REPLACE.
+test("choosing a tier leaves the page where it's scrolled", async () => {
+  answer(trip());
+  const { user } = renderApp(TRIP_URL);
+  await screen.findByRole("heading", { name: "פריז, צרפת" });
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+
+  await user.click(screen.getByRole("button", { name: "מלון חסכוני" }));
+
+  expect(screen.getByRole("button", { name: "מלון חסכוני" })).toHaveAttribute("aria-pressed", "true");
+  expect(scrollTo).not.toHaveBeenCalled();
 });
 
 test("flights on other dates than asked for are shown with their dates", async () => {

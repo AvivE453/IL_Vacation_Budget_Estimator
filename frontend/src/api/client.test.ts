@@ -12,10 +12,13 @@ describe("unwrap", () => {
     await expect(unwrap(api.GET("/api/v1/origins"))).resolves.toEqual([{ iata_code: "TLV" }]);
   });
 
-  // The trap from 3.1.4: openapi-fetch reports an empty error body as "",
-  // which `if (error)` would take for success.
-  test("throws on an error with an empty body, like Vite's 502 when the API is down", async () => {
-    server.use(http.get("/api/v1/origins", () => new HttpResponse(null, { status: 502 })));
+  // Vite's 502 when the API is down has no body. openapi-fetch's error is then "", or undefined when
+  // the length is declared: neither can tell a failure from a success.
+  test.each([
+    ["no Content-Length", undefined],
+    ["Content-Length: 0", { "Content-Length": "0" }],
+  ])("throws on an error with an empty body, with %s", async (_name, headers) => {
+    server.use(http.get("/api/v1/origins", () => new HttpResponse(null, { status: 502, headers })));
 
     const error = await unwrap(api.GET("/api/v1/origins")).catch((e: unknown) => e);
 
@@ -28,13 +31,17 @@ describe("validationMessages", () => {
   test("names the field, except for a check on the whole request", () => {
     const error = new ApiError(422, {
       detail: [
-        { loc: ["body", "budget_amount"], msg: "Input should be greater than 0", type: "greater_than" },
+        {
+          loc: ["body", "budget_amount"],
+          msg: "Input should be greater than or equal to 0.01",
+          type: "greater_than_equal",
+        },
         { loc: ["body"], msg: "Value error, return_date must be after depart_date", type: "value_error" },
       ],
     });
 
     expect(validationMessages(error)).toEqual([
-      "התקציב: Input should be greater than 0",
+      "התקציב: Input should be greater than or equal to 0.01",
       "Value error, return_date must be after depart_date",
     ]);
   });

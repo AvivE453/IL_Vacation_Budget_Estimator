@@ -118,6 +118,12 @@ def test_a_flight_that_already_left_is_dropped(fake_get, hours, offered):
     assert len(options) == offered
 
 
+def test_the_cheapest_option_comes_first(fake_get):
+    fake_get(response(200, {"data": [{**RESULT, "price": price} for price in (300, 176, 231)]}))
+
+    assert [o["price_usd"] for o in fetch()] == [176, 231, 300]
+
+
 def test_nothing_cached_is_an_empty_list_not_a_failure(fake_get):
     fake_get(response(200, {"data": []}))
 
