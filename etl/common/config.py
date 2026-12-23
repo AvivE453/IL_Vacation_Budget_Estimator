@@ -6,7 +6,7 @@ import os
 from dotenv import load_dotenv
 
 
-# {name: value} for every parameter under path, decrypted: /vacation-budget/DB_URL
+# {name: value} for every parameter under path, decrypted: /vacation-budget/api/DB_URL
 # becomes DB_URL. get_parameters_by_path returns 10 parameters per call, so it's paged.
 def fetch_ssm_parameters(path, ssm_client):
     pages = ssm_client.get_paginator("get_parameters_by_path").paginate(Path=path, WithDecryption=True)

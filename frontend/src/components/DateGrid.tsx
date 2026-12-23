@@ -52,7 +52,7 @@ function DateHeader({ date, scope, pointed }: { date: string; scope: "col" | "ro
 }
 
 // Departure dates down the side, return dates across the top, each cell the
-// cheapest round-trip flight on file for exactly that pair. Colored by the
+// cheapest of the round trips last seen for exactly that pair. Colored by the
 // flight, not the total: the hotel costs the same each night, so totals would
 // only rank short trips first. A dot is a pair with no flight on file: missing
 // data, not a price of zero.

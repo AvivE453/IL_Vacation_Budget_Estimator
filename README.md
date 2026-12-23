@@ -3,8 +3,8 @@
 [![CI](https://github.com/AvivE453/IL_Vacation_Budget_Estimator/actions/workflows/ci.yml/badge.svg)](https://github.com/AvivE453/IL_Vacation_Budget_Estimator/actions/workflows/ci.yml)
 
 Estimates the total cost of a vacation from Israel (flights for every traveler plus hotel
-rooms for every night) across 103 destinations, and ranks them by price. It started as a
-database course project.
+rooms for every night) across 103 destinations, and ranks them by price. Running a past search
+again shows which destinations got cheaper since. It started as a database course project.
 
 Flight prices and hotel prices come from two independent sources that identify places
 differently: flights by airport code (`BCN`), hotels by city name (`"Barcelona"`). A
@@ -12,12 +12,14 @@ hand-curated `destinations` table maps both to one internal id, and every query 
 through it.
 
 **Live:** https://d2r41mkrvtiz2x.cloudfront.net (Hebrew interface; AWS Lambda + CloudFront, the
-database on Neon). What has been collected, per destination and per day:
-[/data-quality](https://d2r41mkrvtiz2x.cloudfront.net/data-quality).
+database on Neon). 200K+ flight prices collected since October 2026; what has been collected, per
+destination and per day: [/data-quality](https://d2r41mkrvtiz2x.cloudfront.net/data-quality).
 
 **Stack:** Python 3.12, FastAPI, Pydantic, PostgreSQL 16 (raw SQL, no ORM), React 19 + TypeScript,
 TanStack Query, AWS (Lambda, API Gateway, CloudFront, S3, EventBridge Scheduler, CloudWatch),
 Terraform, Neon, GitHub Actions (CI/CD), pytest, Vitest, Playwright.
+
+<img src="docs/images/search-results.jpg" width="700" alt="Search results: 31 destinations within a 5,000 ILS budget for a couple's week, cheapest first, each with its flight, hotel and total price and what it saves of the budget">
 
 ## How it works
 
@@ -61,7 +63,7 @@ flowchart LR
 ```
 
 - **Data on autopilot**: flights collected daily, hotels twice a month, a backup to S3 every night,
-  and an email when a run fails or doesn't happen.
+  and an email when a run fails, or when a day passes with no flights run or no backup.
 - **Deploys**: a push to `master` that passes CI runs the migrations, ships both functions and the
   site, then smoke-tests the live site.
 - **Cost**: $0 a month, inside the free tiers (Neon's free plan, AWS's Free plan credits).

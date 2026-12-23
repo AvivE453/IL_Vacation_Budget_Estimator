@@ -10,10 +10,11 @@ MAX_DATE_DRIFT_DAYS = 4
 # departure and return dates: 7 x 7 date pairs.
 DATE_GRID_DAYS = 3
 
-# The flights a trip can use, shared by estimate_all_tiers and
-# get_collected_flight_options so the ranking and the destination view pick
-# the same flight. For each destination, within MAX_DATE_DRIFT_DAYS of the
-# requested dates and not already departed:
+# The flights a trip can use, shared by estimate_all_tiers,
+# get_collected_flight_options and get_date_grid so the ranking, the
+# destination view and its date grid agree. For each destination, within
+# max_drift days of the requested dates (MAX_DATE_DRIFT_DAYS; DATE_GRID_DAYS
+# for the grid) and not already departed:
 #   1. each distinct flight (airline, stops each way, times) once, at the price
 #      seen most recently - an older price for the same flight is outdated. Those
 #      don't pin down one offer (the same times can come with another
@@ -22,10 +23,11 @@ DATE_GRID_DAYS = 3
 #      the newer price wins even when pricier. The collector gets only the
 #      cheapest flight per date pair, so a newer, pricier one there most
 #      likely means the cheaper one is gone (decided 2026-10-12: newer over
-#      cheaper). Measured from that newest price, not from today: the
-#      collector runs by hand, so a quiet fortnight must not empty every
-#      result.
-# Callers then pick the nearest dates and, among those, the cheapest.
+#      cheaper). Measured from that newest price, not from today: a
+#      failed collection run isn't retried, and a quiet fortnight must not
+#      empty every result.
+# The first two then pick the nearest dates and, among those, the cheapest; the
+# grid takes the cheapest of each date pair.
 _FRESH_FLIGHTS_CTES = """
     flight_candidates AS (
         SELECT f.*,

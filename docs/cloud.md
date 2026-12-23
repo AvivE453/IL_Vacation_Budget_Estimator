@@ -1,8 +1,9 @@
 # Cloud (AWS + Neon)
 
 The site runs serverless on AWS, in `eu-north-1` (Stockholm), with the database on
-[Neon](https://neon.com), a hosted Postgres 16 in Frankfurt. Every AWS resource is in Terraform, in
-[infra/](../infra/); Neon, the secrets and Terraform's own state bucket were set up by hand, once.
+[Neon](https://neon.com), a hosted Postgres 16 in Frankfurt. Every AWS resource the site runs on is in
+Terraform, in [infra/](../infra/); Neon, the secrets, the cost alert and Terraform's own state bucket
+were set up by hand, once.
 
 **Live:** https://d2r41mkrvtiz2x.cloudfront.net
 
@@ -42,7 +43,7 @@ Both functions read their secrets from SSM Parameter Store when they start; the 
 | **Lambda** | Runs the API (1024 MB, 15 s) and the jobs (512 MB, 15 min) | Paid per request and inside the free tier; nothing runs while nobody visits |
 | **API Gateway** (HTTP API) | The API's HTTPS entry, with throttling: 10 requests a second, bursts of 20 | A Lambda function URL has no throttling, the guard against a flood and a surprise bill |
 | **CloudFront** | HTTPS, the React files, and `/api/*` on the same address | Free certificate on its own `*.cloudfront.net` address; 1 TB a month free |
-| **S3** | The React build (private, readable only by CloudFront) and the nightly backups | Static files; a backup costs ~710 KB |
+| **S3** | The React build (private, readable only by CloudFront) and the nightly backups | Static files, the destinations' photos among them (7 MB); a backup is about 4 MB (December 2026) |
 | **EventBridge Scheduler** | Invokes the jobs, on Israel time | Always on: the laptop cron it replaced silently never fired one night in July 2026 |
 | **SSM Parameter Store** | The secrets, as `SecureString`s | Free; Secrets Manager is $0.40 per secret a month |
 | **CloudWatch + SNS** | Logs (kept 14 days), six alarms, their emails | Built in; the jobs report metrics as a log line, with no extra API call |
@@ -106,7 +107,7 @@ flowchart LR
    deploy shows on the next reload without invalidating CloudFront.
 5. **The `jobs` function**, last, since no visitor sees it.
 6. **Smoke tests** ([scripts/smoke_test.sh](../scripts/smoke_test.sh)): health, a search, an inner
-   page on refresh.
+   page on refresh, and the script that page loads.
 
 **CI's AWS access** is an access key of the IAM user `vacation-budget-deploy`
 ([infra/deploy.tf](../infra/deploy.tf)), allowed only to update both functions' code, write to the
@@ -116,7 +117,9 @@ plan, but this account type's organization policy, managed by AWS, forbids creat
 provider.
 
 Terraform owns the resources and their settings, and ignores the functions' code after creating
-them: `terraform apply` never ships code, and `deploy.sh` never changes a setting.
+them: `terraform apply` never ships the app's code, and `deploy.sh` never changes a setting. The one
+script Terraform does ship is [infra/spa_rewrite.js](../infra/spa_rewrite.js), which CloudFront runs to
+give inner pages `index.html`.
 
 ## Backups
 
@@ -149,8 +152,8 @@ Every alarm emails through the SNS topic `vacation-budget-alerts`
 |---|---|---|
 | `job-failed` | A job raised or timed out (Lambda's `Errors`) | The traceback, in `/aws/lambda/vacation-budget-jobs` |
 | `api-5xx` | The API answered 5xx (API Gateway counts them: to Lambda, a FastAPI 500 is a success) | `/aws/lambda/vacation-budget-api`; a database error usually means Neon or its `DB_URL` |
-| `flights-inserted-nothing` | A flights run saved 0 rows | Its summary line: many request errors mean the Travelpayouts token or API; none mean no new prices |
-| `hotels-updated-nothing` | A hotels run updated 0 cities | Its summary line: the SerpApi key or quota |
+| `flights-inserted-nothing` | A flights run saved 0 rows | Its summary line: many request errors mean the Travelpayouts token or API; many prices with no search date, that the result links changed; neither, no new prices |
+| `hotels-updated-nothing` | A hotels run updated 0 cities | Its log: "0 searches left" means the SerpApi quota ran out; request errors, that the searches failed. A rejected key fires `job-failed` instead |
 | `no-flights-run` | No flights run reported in 25 hours | The schedules, then the function's log |
 | `no-backup` | No backup completed in 25 hours | The backup's log; `job-failed` usually fired too |
 

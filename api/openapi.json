@@ -662,7 +662,7 @@
           "flight_amount": {
             "type": "number",
             "title": "Flight Amount",
-            "description": "One traveler's cheapest round trip on file for these exact dates"
+            "description": "One traveler's cheapest round trip for these exact dates, among the prices seen on the newest day any was seen"
           },
           "total_amount": {
             "$ref": "#/components/schemas/TierTotals",
@@ -904,12 +904,12 @@
               }
             ],
             "title": "Previous Total Amount",
-            "description": "total_estimate_amount in the search of previous_search_at, at today's exchange rate; null when that search didn't have this destination on these flight dates"
+            "description": "total_estimate_amount in the search of previous_search_at, at today's exchange rate; null when that search didn't have this destination on these flight dates, and always null in the tiers that weren't requested"
           },
           "is_new": {
             "type": "boolean",
             "title": "Is New",
-            "description": "true when the search of previous_search_at didn't have this destination"
+            "description": "true when the search of previous_search_at didn't have this destination; always false in the tiers that weren't requested"
           }
         },
         "type": "object",

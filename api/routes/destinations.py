@@ -160,7 +160,10 @@ class DateGridCell(BaseModel):
     depart_date: datetime.date
     return_date: datetime.date
     nights: int
-    flight_amount: float = Field(description="One traveler's cheapest round trip on file for these exact dates")
+    flight_amount: float = Field(
+        description="One traveler's cheapest round trip for these exact dates, among the prices seen on the newest"
+        " day any was seen"
+    )
     total_amount: TierTotals = Field(
         description="Every traveler's flight + every room for these nights, per hotel tier;"
         " null when the tier has no hotel price"

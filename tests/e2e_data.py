@@ -1,7 +1,8 @@
 # The fixed data the Playwright tests (frontend/e2e/) expect, on top of the
-# seeded destinations. Totals in ILS at 0.25 USD per ILS (x4):
-#   Rome       $250 + 7 x $120 = $1090 = 4360 ILS  (average hotels)
-#   Barcelona  $300 + 7 x $100 = $1000 = 4000 ILS
+# seeded destinations. Totals for a couple in one room, the form's default, in
+# ILS at 0.25 USD per ILS (x4):
+#   Barcelona  2 x $300 + 7 x $100 = $1300 = 5200 ILS  (average hotels)
+#   Rome       2 x $250 + 7 x $120 = $1340 = 5360 ILS
 # Barcelona also has flights on nearby dates for the flexible-dates grid.
 
 import datetime

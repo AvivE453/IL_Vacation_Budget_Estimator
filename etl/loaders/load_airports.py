@@ -1,4 +1,5 @@
-# One-time load of sql/seed/countries_seed.csv and sql/seed/airports_seed.csv.
+# Loads sql/seed/countries_seed.csv and sql/seed/airports_seed.csv. Safe to
+# rerun: every deploy does.
 #
 # Run with: uv run python -m etl.loaders.load_airports
 

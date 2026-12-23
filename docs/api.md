@@ -37,8 +37,9 @@ returns rows, which is also how the tests call it.
     error response rather than a 200 for data that was never saved. Tests replace it with
     `app.dependency_overrides` to run each test in a transaction they roll back.
   - `SessionId`: the anonymous browser id. A random UUID in an `httponly`, `samesite=lax`
-    cookie, re-sent on every response so its 30 days count from the last visit. Not signed:
-    there's nothing in it to tamper with, and another browser's id can't be guessed.
+    cookie, re-sent by the routes that use it (`/estimates`, `/searches`), so its 30 days count
+    from the last search or look at the history. Not signed: there's nothing in it to tamper
+    with, and another browser's id can't be guessed.
     `SECURE_COOKIES=on` also marks it `Secure` (HTTPS only), as on AWS; it stays off locally,
     where a browser would drop a `Secure` cookie sent over plain `http`.
 - **[api/errors.py](../api/errors.py)** describes the API's own 404 and 503 bodies
@@ -63,16 +64,16 @@ query string: `Annotated[TripQuery, Query()]`), converting as it goes (`"2026-11
 `date`), and answers 422 without running the route when anything fails:
 
 - types: a date must be a date;
-- ranges: `budget_amount` above 0 and below 10^8 (the column is `NUMERIC(10,2)`), `travelers`
-  and `rooms` 1 to 9;
+- ranges: `budget_amount` 0.01 to 99,999,999.99 (what its `NUMERIC(10,2)` column can hold),
+  `travelers` and `rooms` 1 to 9;
 - closed lists: the currency is `ILS`, `USD` or `EUR` (the ones with a stored rate), the tier
   `budget`, `average` or `luxury`;
-- across fields, in a `model_validator`: the return after the departure, no more rooms than
-  travelers.
+- across fields, in a `model_validator`: the return after the departure (for the date grid, which
+  can be moved, some return in it after some departure), no more rooms than travelers.
 
 ```json
-{"detail": [{"type": "greater_than", "loc": ["body", "budget_amount"],
-             "msg": "Input should be greater than 0", "input": -5}]}
+{"detail": [{"type": "greater_than_equal", "loc": ["body", "budget_amount"],
+             "msg": "Input should be greater than or equal to 0.01", "input": -5}]}
 ```
 
 `loc` names the field, which is how the frontend puts the message next to it. The cross-field
@@ -126,10 +127,11 @@ three tiers in one query, then applies the rules below to each tier.
 ### Choosing the flight
 
 One trip can have many rows: the collector sees new prices over time, and every destination
-view stores all its live options. `_FRESH_FLIGHTS_CTES` picks one flight per destination, and
-the ranking, the destination view's fallback and the date grid all use it, so they agree:
+view stores all its live options. `_FRESH_FLIGHTS_CTES` applies rules 1–3, and the ranking, the
+destination view's fallback and the date grid all use it, so they agree. Rule 4 is each query's own
+(the grid takes the cheapest flight of each date pair instead):
 
-1. **Within 4 days** (`MAX_DATE_DRIFT_DAYS`) of each requested date. The cache only holds dates
+1. **Within 4 days** (`MAX_DATE_DRIFT_DAYS`; 3 for the date grid) of each requested date. The cache only holds dates
    people searched, so an exact match is rare; beyond 4 days it's no longer the trip asked for.
    Flights that already departed are left out, by date and time in Israel; one with no departure
    time on file counts until its day ends.
@@ -223,8 +225,8 @@ search's currency at today's rate.
    no duration.
 5. **Prices the hotel** for each tier, for the nights of the flight found.
 
-`GET /destinations/{id}/date-grid` uses the same flight choice with a 3-day window on each date:
-up to 7 × 7 date pairs, each with its cheapest flight, and a missing pair is missing data. It
+`GET /destinations/{id}/date-grid` uses the same flights with a 3-day window on each date: up to
+7 × 7 date pairs, each with the cheapest of its last-seen flights, and a missing pair is missing data. It
 reads collected data only (a live call per cell would be 49 calls). It returns the totals too,
 but the frontend colors the cells by the flight price: colored by the total, the shortest trips
 always looked cheapest, having the fewest hotel nights.

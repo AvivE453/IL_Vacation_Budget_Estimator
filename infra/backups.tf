@@ -33,7 +33,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
     filter {
       prefix = "backups/"
     }
-    # ~710 KB a night (2026-10-26): 90 days is ~65 MB.
+    # ~4 MB a night (2026-12-22): 90 days is ~360 MB, and it grows with the flight prices.
     expiration {
       days = 90
     }

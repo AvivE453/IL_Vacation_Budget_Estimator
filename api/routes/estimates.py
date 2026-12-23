@@ -68,9 +68,13 @@ class DestinationEstimate(BaseModel):
     hotel_price_age_days: int = Field(description="Days since the city's hotel prices were collected")
     previous_total_amount: float | None = Field(
         description="total_estimate_amount in the search of previous_search_at, at today's exchange rate;"
-        " null when that search didn't have this destination on these flight dates"
+        " null when that search didn't have this destination on these flight dates, and always null in the tiers"
+        " that weren't requested"
     )
-    is_new: bool = Field(description="true when the search of previous_search_at didn't have this destination")
+    is_new: bool = Field(
+        description="true when the search of previous_search_at didn't have this destination; always false in the"
+        " tiers that weren't requested"
+    )
 
 
 class TierEstimate(BaseModel):

@@ -38,29 +38,31 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `src/App.tsx` | The routes |
 | `src/Layout.tsx` | The header and menu every page shares; the page renders into its `<Outlet />` |
 | `src/pages/` | One component per route |
-| `src/components/` | The parts the pages use: the search form, the results and their cards, the date grid, the age tag |
+| `src/components/` | The parts the pages use: the search form, the results, the cards (a destination, a flight, a past search), the date grid, the age tag, a photo's credit |
 | `src/api/` | The typed client (`client.ts`) and the generated types (`schema.d.ts`) |
-| `src/queryClient.ts` | The query cache and its retry rule |
+| `src/queryClient.ts` | The query cache, its retry rule, and what it keeps for as long as the tab is open |
+| `src/lastSearch.ts` | Running a search, keeping the last one, and running a past one again |
+| `src/priceChange.ts` | What changed since the same search was last run |
 | `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names), the destination view's URL, and the links to Aviasales and Google Hotels |
 | `src/photos/`, `src/destinationPhotos.ts` | The destinations' photos, named by airport code, and each one's credit |
 | `src/assets/home.webp` | The search page's header photo; its credit is in `SearchPage.tsx` |
 | `src/styles.css` | All the styling |
-| `src/test/`, `*.test.tsx`, `e2e/` | Component tests (Vitest) and end-to-end tests (Playwright) |
+| `src/test/`, `*.test.ts(x)`, `e2e/` | Component tests (Vitest) and end-to-end tests (Playwright) |
 
 ## Routes
 
 | Path | Page | API calls |
 |---|---|---|
-| `/` | `SearchPage`: the form, then the ranked results | `GET /origins`, `GET /destinations`, `POST /estimates` |
+| `/` | `SearchPage`: the form, then the ranked results | `GET /origins`, `GET /destinations`, `POST /estimates`, or `POST /searches` for one destination |
 | `/destinations/:destinationId?depart_date=…` | `DestinationPage`: one destination's flights, hotel and date grid | `GET /destinations/{id}/trip`, `GET /destinations/{id}/date-grid` |
-| `/history` | `HistoryPage`: this browser's last 20 searches | `GET /searches` |
+| `/history` | `HistoryPage`: this browser's last 20 different searches | `GET /searches`; pressing one runs it, with the same calls as the form |
 | `/data-quality` | `DataQualityPage`: coverage per destination, collection per day. Linked from the README only: it's about the project, not for planning a trip | `GET /data-quality` |
 | anything else | `NotFoundPage` | — |
 
 Routing happens in the browser: a `Link` changes the URL without loading a new page, so the
-query cache survives navigation. A path segment from `useParams` is always a string, so the pages
-that take an id convert it with `Number()` and treat anything that isn't an integer as not found,
-without asking the API.
+query cache survives navigation. A path segment from `useParams` is always a string, so
+`DestinationPage` converts its id with `Number()` and treats anything that isn't an integer as not
+found, without asking the API.
 
 ## Talking to the API
 
@@ -75,8 +77,8 @@ Pydantic models  →  api/openapi.json  →  src/api/schema.d.ts  →  api.GET("
 - **[client.ts](../frontend/src/api/client.ts)** creates the client with `openapi-fetch`, which
   serializes the body to JSON and parses the response. It doesn't throw on an error status; it
   returns `{ data }` or `{ error }`. `unwrap()` turns that into a value or a thrown `ApiError`
-  (status + body), which is what TanStack Query expects. It tests `error !== undefined`, not
-  `if (error)`: when the API is down, Vite's proxy answers 502 with an empty body, and `""` is falsy.
+  (status + body), which is what TanStack Query expects. It checks the status, not `error`: for an
+  empty body (Vite's 502 when the API is down) `openapi-fetch` gives `""` or `undefined`.
 - **JSON types**: a date arrives as a `"YYYY-MM-DD"` string and stays one, so dates are compared
   as strings (that order is the calendar order); `None` arrives as `null`.
 - **A 422** becomes one message per rejected field: `validationMessages()` names the field in
@@ -114,13 +116,14 @@ retries.
 | Form inputs, search mode | `useState` in `SearchForm` | Local to the form until submit, which also puts them in the cache |
 | The trip length while dates are typed | `useRef` in `SearchForm` | Remembered between renders, never shown |
 | The last search: the form as submitted, the results, the tier shown | The query cache (`last-search`, [lastSearch.ts](../frontend/src/lastSearch.ts)) | Opening a destination unmounts the search page; Back finds it all there, with no new request. A page refresh clears it |
-| "Direct flights only", the date grid's offset | `useState` | How the view is shown, not part of the trip |
+| "Direct flights only", whether all the flights are shown, the date grid's offset | `useState` | How the view is shown, not part of the trip |
 
-Values read from the URL come from outside the app and are checked: an unknown `tier` falls back
-to `average` (the API never sees the tier, so nothing else would). A component given a `key` is
-rebuilt when the key changes: `DateGrid` gets the trip's dates (a picked cell re-centers the grid).
+Values read from the URL come from outside the app. The API checks what it's sent; the two it never
+sees are checked in the page: an unknown `tier` falls back to `average`, and a `budget` that isn't a
+positive number isn't shown. A component given a `key` is rebuilt when the key changes: `DateGrid` gets the trip's dates (a picked cell re-centers the grid).
 
-`Layout` scrolls to the top when a link opens another page. Back and Forward are left to the browser,
+`Layout` scrolls to the top when a link opens another page, not when a tier or a date picked on the
+same page changes its URL. Back and Forward are left to the browser,
 which returns to where the page was scrolled: the results are in the cache, so they're there to scroll to.
 
 ## The search page
@@ -139,10 +142,10 @@ which returns to where the page was scrolled: the results are in the cache, so t
   its title while closed. A value rejected inside it opens it (`onInvalidCapture`): the browser can't
   point at a hidden field, and the search button would seem to do nothing.
 - **[EstimateResults](../frontend/src/components/EstimateResults.tsx)** shows the request that
-  was sent (`estimate.variables`), not the form's current values. Each destination is a card
-  that links to the destination view with the same search. It tells apart the three empty cases the API reports:
-  results, missing data (`has_missing_data`: not the budget's fault), and nothing within budget.
-  With no exchange rate for the currency, amounts are in USD and nothing is filtered.
+  was sent, kept with its answer as the last search, not the form's current values. Each destination is
+  a card that links to the destination view with the same search. An empty list says why: missing data
+  (`has_missing_data`: not the budget's fault), or nothing within budget. With no exchange rate for the
+  currency, amounts are in USD and nothing is filtered.
 - **What changed since the same search was last run**, on an earlier day
   ([priceChange.ts](../frontend/src/priceChange.ts)): a line above the cards counts the destinations that got
   cheaper, got pricier or are new, and a card is tagged when it got cheaper or is new. A change under 5%
@@ -150,7 +153,7 @@ which returns to where the page was scrolled: the results are in the cache, so t
   new one is "new in the list", not "new in your budget": it may have had no price last time. The API
   compares only the hotel tier that was searched, so the other two show nothing.
 - **[DestinationCard](../frontend/src/components/DestinationCard.tsx)**: the photo, the flights, the
-  hotel, the total and what is left of the budget. The prices' ages turn amber by the same limits as
+  hotel, the total and how much of the budget it saves. The prices' ages turn amber by the same limits as
   `AgeTag`. The country and the airport code come from the destinations list, since an estimate
   doesn't carry them. The card has one link to the trip, stretched over it by CSS (`.card-link::after`);
   the photo's credit sits above it, so it stays clickable.
@@ -190,13 +193,13 @@ which returns to where the page was scrolled: the results are in the cache, so t
   requested dates. Google documents no link
   format: the dates go in the search text, and the number of guests can't be passed.
 - **[DateGrid](../frontend/src/components/DateGrid.tsx)**: departure dates down the side, return
-  dates across, 3 days each way. Each cell is the cheapest collected flight per traveler, marked
+  dates across, 3 days each way. Each cell is the cheapest of the flights last seen for its dates, per traveler, marked
   cheap, average or expensive by its rank in the grid (thirds), so one very expensive date doesn't
   make the rest look cheap. It's the flight price, not the total, which would rank the shortest
   trips first. A dot is missing data; past departures and returns before the departure are blank.
-  Pointing at a price lights up its two dates. The arrows above and below the departure dates, and at both
-  ends of the return dates, move them a week while the grid still holds a possible trip; picking a cell makes it the search. On a phone the
-  grid scrolls sideways and the departure dates stay in place.
+  Pointing at a price lights up its two dates. The arrows above and below the departure dates, and at
+  both ends of the return dates, move them a week while the grid still holds a possible trip; picking a
+  cell makes it the search. On a phone the grid scrolls sideways and the departure dates stay in place.
 - **[AgeTag](../frontend/src/components/AgeTag.tsx)**: "seen N days ago", amber once a flight
   price is over 7 days old or a hotel price over 30.
 
@@ -222,11 +225,11 @@ which returns to where the page was scrolled: the results are in the cache, so t
 
 - One stylesheet, [styles.css](../frontend/src/styles.css), with the colors as variables on
   `:root`: navy on warm sand, for text and (as `--accent`) for what to press or is chosen; green only
-  for money saved and fresh prices, burnt orange for errors. The photos bring the rest of the color.
-  The search form is a grid of four columns, two on a phone; wide tables scroll sideways on a
-  narrow screen; media queries adjust the headers, form, buttons and flight cards to it.
-- **The header is sticky**: it stays at the top while the page scrolls; on a phone only the menu's
-  row stays. `scroll-padding-top` keeps a field the browser scrolls to from hiding under it.
+  for good news about a price (money saved, a drop, a fresh one, a cheap date), burnt orange for errors. The photos bring the
+  rest of the color. The search form is a grid of four columns, two on a phone; wide tables scroll
+  sideways on a narrow screen; media queries adjust the headers, form, buttons and flight cards to it.
+- **The header is sticky**: it stays at the top while the page scrolls, on one row down to a 360px
+  screen. `scroll-padding-top` keeps a field the browser scrolls to from hiding under it.
 - **A chosen button is styled by `[aria-pressed="true"]`**, the same attribute that tells a
   screen reader it's pressed, so the two can't disagree. Button groups have `role="group"` and a
   name, every input a label, and every date-grid cell an `aria-label` with its dates and prices

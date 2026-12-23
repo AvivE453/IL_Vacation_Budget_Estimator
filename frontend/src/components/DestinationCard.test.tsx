@@ -39,7 +39,7 @@ function renderCard(overrides: Partial<Parameters<typeof DestinationCard>[0]> = 
   return screen.getByRole("article");
 }
 
-test("a card shows the trip's prices, per person too, and what is left of the budget", () => {
+test("a card shows the trip's prices, per person too, and what it saves of the budget", () => {
   const card = renderCard();
 
   expect(screen.getByRole("heading", { name: "פריז" })).toBeVisible();

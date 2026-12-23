@@ -3,8 +3,8 @@
 # flight_price_observations. Never upserts on route+date - every run adds the
 # prices it hasn't stored yet, so the price history is kept.
 #
-# Each API result is a complete round trip: (one combined price) ,
-# correctly-ordered departure_at/return_at, and a real airline code + flight number.
+# Each result's price covers the whole round trip. A few return on the day they
+# leave, which isn't a vacation: those are skipped, as a one-way result would be.
 #
 # Run with: uv run python -m etl.collectors.flights_collector
 
@@ -30,7 +30,7 @@ MONTH_OFFSETS = range(7)
 
 # Each result is a full round trip, so this bounds observations per call.
 # 1000 is the API's maximum. It used to be 40, which silently dropped most of
-# the cache: a single destination/month has returned up to ~270 round trips.
+# the cache: a single destination/month has returned about 300 round trips.
 RESULTS_PER_CALL = 1000
 
 # Travelpayouts allows 600 requests per minute (X-Rate-Limit: 600, verified

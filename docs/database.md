@@ -133,7 +133,7 @@ Four more columns were never read, so new rows leave them `NULL` until a migrati
 the second.
 
 - **History without accounts.** `session_id` is a random UUID kept in a cookie for 30 days from
-  the last visit. A browser's history shows only its own searches.
+  the last search or look at the history. A browser's history shows only its own searches.
 - **Frozen values.** Results are stored as they were at search time. The history shows how many there
   were and the cheapest at its price then, not a recalculation on today's prices. Running the search
   again compares every destination to them ([api.md](api.md#saving-a-search-and-the-history)). They
@@ -204,4 +204,4 @@ AWS, after that morning's collection ([etl.md](etl.md)):
 |---|---|
 | `cleanup_old_flights` | Flights whose return date is more than 3 months past |
 | `cleanup_old_hotels` | Hotel prices not refreshed in 3 months: the destination shows a missing hotel price until it's collected again |
-| `cleanup_old_searches` | Searches older than 30 days, the session cookie's lifetime: no browser can open them anymore |
+| `cleanup_old_searches` | Searches older than 30 days, the session cookie's lifetime, with their results. A browser that keeps coming back sees its last 30 days |

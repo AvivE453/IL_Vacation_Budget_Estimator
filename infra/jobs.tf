@@ -3,7 +3,7 @@
 
 locals {
   jobs_function_name = "vacation-budget-jobs"
-  # The direct Neon URL and the SerpApi key, put there by hand.
+  # The direct Neon URL, the Travelpayouts token and the SerpApi key, put there by hand.
   jobs_ssm_path = "/vacation-budget/jobs/"
 }
 
@@ -73,7 +73,7 @@ resource "aws_lambda_function" "jobs" {
 
 # The schedules invoke the function asynchronously, and by default Lambda then
 # retries a failed run twice: at-least-once delivery. A second hotels run would
-# spend SerpApi searches again, so a failure isn't retried: it's reported (4.7).
+# spend SerpApi searches again, so a failure isn't retried: it's reported (alarms.tf).
 resource "aws_lambda_function_event_invoke_config" "jobs" {
   function_name          = aws_lambda_function.jobs.function_name
   maximum_retry_attempts = 0
@@ -152,8 +152,9 @@ resource "aws_scheduler_schedule" "jobs" {
     role_arn = aws_iam_role.scheduler.arn
     input    = jsonencode(each.value.input)
 
-    # Like the function's own setting: nothing runs twice. A run that never
-    # happened shows up as missing data, which 4.7 alerts on.
+    # Like the function's own setting: nothing runs twice. A missed flights run
+    # or backup shows up as missing data, which alarms.tf alerts on; a missed
+    # run of any other job isn't caught.
     retry_policy {
       maximum_retry_attempts = 0
     }

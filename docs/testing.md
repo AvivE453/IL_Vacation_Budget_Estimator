@@ -50,9 +50,9 @@ is disconnected instead of failing the run.
   airports and destinations from the seed. No flights, hotels, airlines or exchange rates.
 - **`cur`** (per test) is a cursor on its own connection, rolled back after the test. A test sees
   the rows it inserted (same transaction); the next test sees none of them.
-- **`committing_db`** is for code that opens its own connection and commits (the collectors'
-  `main()`). It points `etl.common.db.DB_URL` at the test database and deletes the flight and
-  hotel rows afterwards, since there's nothing to roll back.
+- **`committing_db`** is for code that opens its own connection and commits (the `main()` of the
+  collectors and of the exchange rates). It points `etl.common.db.DB_URL` at the test database and
+  deletes the flights, hotel prices and exchange rates afterwards, since there's nothing to roll back.
 
 The API tests ([tests/test_api.py](../tests/test_api.py)) override the `db_cursor` dependency
 with `cur`, so what a route writes, a saved search for example, is rolled back too.
@@ -61,7 +61,7 @@ with `cur`, so what a route writes, a saved search for example, is rolled back t
 
 Each test inserts the rows it needs, right above its assertions: `add_flight`, `add_hotel`,
 `add_airline`, `add_exchange_rate`, `add_saved_search`. Destinations come from the seed, so they
-are named by IATA code; each factory asserts it inserted what it was asked to, so a typo in a code
+are named by IATA code; the factories that take one assert its row went in, so a typo in a code
 fails at once instead of leaving a test to pass on an empty table. Defaults cover what most tests
 don't care about (`TLV`, USD, collected now, seen the day it was collected). Trip dates are in
 2030, so they never become past dates.
@@ -72,19 +72,22 @@ don't care about (`TLV`, USD, collected now, seen the day it was collected). Tri
 |---|---|
 | `test_estimate.py` | Every rule of `estimate_all_tiers` ([api.md](api.md)): date matching, missing data versus the budget, nights, tiers, several flights for one trip. Characterization tests: if a change breaks one, decide whether the rule should change |
 | `test_queries.py` | The other read queries, against exact values; every seeded city and country has a Hebrew name |
-| `test_api.py` | The routes through `TestClient`: the full JSON of each response, 422s naming the field, 404 and 503, session scoping, the live call and its fallback |
+| `test_api.py` | The routes through `TestClient`: the full JSON of each response, 422s naming the field, 404 and 503, a failed commit as a 500, session scoping, a search in a currency with no rate, a repeated search compared to its previous run, the live call and its fallback |
 | `test_openapi.py` | `api/openapi.json` matches the code; the operationIds; the documented errors |
 | `test_db.py` | The API's connection pool: reuse, rollback on error, a dropped connection replaced, an idle one the server closed replaced before use (a healthy one kept), waiting for a free one |
 | `test_lambda_handler.py` | The API as Lambda runs it: an API Gateway event through `api/lambda_handler.py`, and the session cookie there and back |
-| `test_lambda_jobs.py` | `etl/lambda_jobs.py`: the flight shards add up to a full run, each job gets its arguments, an unknown job or a collector's `SystemExit` fails with its message; each job's metrics line in Embedded Metric Format, none for a failed job; the alarms in `infra/alarms.tf` watch exactly the metrics the jobs print |
+| `test_lambda_jobs.py` | `etl/lambda_jobs.py`: the flight shards add up to a full run, the schedules in `infra/jobs.tf` run every job and every shard, each job gets its arguments, an unknown job or a collector's `SystemExit` fails with its message; each job's metrics line in Embedded Metric Format, none for a failed job; the alarms in `infra/alarms.tf` watch exactly the metrics the jobs print |
 | `test_config.py` | On Lambda the settings come from SSM Parameter Store (a fake client), before the constants read them |
-| `test_live_flights.py` | The live call's parsing; every failure comes back as `None`; the token goes in a header, not the URL |
-| `test_flights_collector.py` | Retries (429 waits `X-Rate-Limit-Reset`, 5xx retried, 401 not), parsing, duplicates, the run's counters, a commit per destination; the token goes in a header, not the URL |
-| `test_hotels_collector.py` | The SerpApi quota: never more searches than the account or the run allows (none for a budget of 0); which cities go first; a commit per city; a failed request's message never holds the key |
-| `test_loaders.py` | Deactivating a destination removed from the seed; the cleanup scripts |
+| `test_live_flights.py` | The live call's parsing; the cheapest option first; every failure comes back as `None`; the token goes in a header, not the URL |
+| `test_flights_collector.py` | Retries (429 waits `X-Rate-Limit-Reset`, 5xx retried, 401 not), a call that keeps failing counted without stopping the run, parsing, duplicates, the run's counters, a commit per destination; the token goes in a header, not the URL |
+| `test_hotels_collector.py` | The SerpApi quota: never more searches than the account or the run allows (none for a budget of 0); which cities go first; the row a refresh writes; a commit per city; the message of a failed request or a rejected key never holds the key |
+| `test_loaders.py` | Exchange rates stored as dollars per unit; deactivating a destination removed from the seed; the cleanup scripts |
 | `test_run_migrations.py` | The migration runner, on its own empty database and a copy of the migration files in `tmp_path` |
 | `test_backup.py` | The backup covers every table; a backup restored into an empty database round-trips every row, an insert after it gets a new id, columns are matched by name; a database with tables is refused |
-| `test_currency.py` | Currency conversion, with a fake cursor: the one file that needs no database |
+| `test_currency.py` | Currency conversion, with a fake cursor |
+
+With no database server, five files still run in full: `test_config.py`, `test_currency.py`,
+`test_lambda_jobs.py`, `test_live_flights.py` and `test_openapi.py`.
 
 ### No network
 
@@ -139,8 +142,12 @@ a relative URL.
 | File | Covers |
 |---|---|
 | `format.test.ts` | Dates, money, Hebrew counts |
+| `priceChange.test.ts` | The line that sums up what changed since the previous search, and the 5% below which a change isn't mentioned |
 | `api/client.test.ts` | `unwrap` (including an empty error body), `validationMessages`, `shouldRetry` |
-| `pages/SearchPage.test.tsx` | The form, what it sends, the results and their empty cases, 422 and failed searches |
+| `queryClient.test.ts` | The last search stays in the cache, unlike other unused data |
+| `destinationPhotos.test.ts` | Every destination in the seed has a photo, and every photo a credit |
+| `components/DestinationCard.test.tsx` | A result's card: prices, link, photo, and when it warns about dates or old prices or is tagged cheaper or new |
+| `pages/SearchPage.test.tsx` | The form, what it sends, the results and their empty cases, Back finding them again, what changed since the previous search, 422 and failed searches |
 | `pages/DestinationPage.test.tsx` | Live and collected flights, the date grid, the URL, 404 |
 | `pages/HistoryPage.test.tsx` | The history list, and running a past search again |
 | `pages/DataQualityPage.test.tsx` | Coverage and gaps; a busy API retried, then reported |
@@ -199,7 +206,7 @@ at once (a `concurrency` group). It builds the zip and the React app, then runs
 [scripts/deploy.sh](../scripts/deploy.sh): migrations and seed data on Neon, both Lambda functions
 (each checked to run the zip just built), the site, and
 [scripts/smoke_test.sh](../scripts/smoke_test.sh) against the live site (health, a search, an
-inner page on refresh), which turns the run red on a failure.
+inner page on refresh and the script it loads), which turns the run red on a failure.
 
 - **AWS access**: an access key of the IAM user `vacation-budget-deploy` (`infra/deploy.tf`), whose
   policy only ships code: update both functions' code, write to the site bucket, read Neon's
