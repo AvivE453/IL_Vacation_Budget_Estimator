@@ -17,8 +17,10 @@ erDiagram
     search_queries ||--o{ search_results : "search_query_id (ON DELETE CASCADE)"
     destinations ||--o{ search_results : "destination_id"
     destinations ||--o{ search_queries : "destination_id (NULL: all of them)"
-    airlines ||--o{ search_results : "airline_code"
 ```
+
+The lines are foreign keys. `airlines` and `exchange_rates` have none pointing at them: queries look
+them up by code.
 
 The nine tables fall into four groups:
 
@@ -127,10 +129,6 @@ hotel search per user search would use up the monthly quota.
 |---|---|---|
 | `search_queries` | One search a user ran | Origin, the one destination (`NULL` for all of them), dates, budget and currency, hotel tier, travelers and rooms |
 | `search_results` | One destination in that search's results | Its total estimate in USD, and the dates of the flight it's for |
-
-Four more columns were never read, so new rows leave them `NULL` until a migration drops them:
-`exact_dates_only` in the first table; `estimated_flight_usd`, `estimated_hotel_usd` and `airline_code` in
-the second.
 
 - **History without accounts.** `session_id` is a random UUID kept in a cookie for 30 days from
   the last search or look at the history. A browser's history shows only its own searches.
