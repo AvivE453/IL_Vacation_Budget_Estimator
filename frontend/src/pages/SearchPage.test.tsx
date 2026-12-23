@@ -285,6 +285,28 @@ test("when no destination has the exact dates, the nearest ones are shown and sa
   expect(screen.getByText(/מוצגים התאריכים הקרובים ביותר לכל יעד/)).toBeVisible();
 });
 
+test("a repeated search says what changed, only for the hotel tier that was saved", async () => {
+  answerEstimate(
+    estimateResponse({
+      previous_search_at: "2026-10-11T09:00:00Z",
+      tiers: {
+        budget: tier([estimate()]),
+        average: tier([estimate({ previous_total_amount: 4000 })]),
+        luxury: tier([]),
+      },
+    }),
+  );
+  const { user } = renderApp("/");
+  await fillDatesAndBudget(user);
+  await search(user);
+
+  expect(await screen.findByText("מאז החיפוש שלך אתמול: יעד אחד הוזל.")).toBeVisible();
+  expect(screen.getByRole("article")).toHaveTextContent("ירד ב-500 ₪");
+
+  await user.click(screen.getByRole("button", { name: "מלון חסכוני" }));
+  expect(screen.queryByText(/מאז החיפוש שלך/)).not.toBeInTheDocument();
+});
+
 test("missing data is told apart from an empty result because of the budget", async () => {
   answerEstimate(
     estimateResponse({

@@ -180,7 +180,17 @@ trip at $800 and leave nothing. `tests/test_estimate.py` locks in each rule.
 3. estimates all three tiers;
 4. saves one `search_queries` row (what was asked, the browser, the tier picked), and one
    `search_results` row per destination in the picked tier's results, in one `INSERT`;
-5. converts every amount back to the budget's currency.
+5. reads what the same search found last time (below);
+6. converts every amount back to the budget's currency.
+
+**What changed since last time.** A search with everything the same (dates, budget, party, tier, origin,
+browser) is compared to its last run on an earlier day in Israel, so running it twice in a row still shows
+what changed since that day. `previous_search_at` is when that was, and each destination in the requested tier
+gets its `previous_total_amount`, or `is_new` when it wasn't in that run's results. Two rules keep a difference honest:
+
+- a total is compared only when both flights are on the same dates, because the nearest flight can move to
+  other dates from one run to the next;
+- both totals are converted at today's rate, so a move of the dollar isn't shown as a price change.
 
 With no rate on file for the currency, the search still runs, unfiltered and in USD; it's saved to
 history, but without its results.

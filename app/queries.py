@@ -244,13 +244,55 @@ def insert_search_query(
 # Logs one search_results row per destination estimate, its total frozen as
 # it was at search time.
 def insert_search_results(cur, search_query_id, estimates):
-    rows = [(search_query_id, e["destination_id"], e["total_estimate_usd"]) for e in estimates]
+    rows = [
+        (
+            search_query_id, e["destination_id"], e["total_estimate_usd"],
+            e["flight_out_date"], e["flight_return_date"],
+        )
+        for e in estimates
+    ]
     # One multi-row INSERT for every destination instead of one per row.
     psycopg2.extras.execute_values(
         cur,
-        "INSERT INTO search_results (search_query_id, destination_id, estimated_total_usd) VALUES %s",
+        """
+        INSERT INTO search_results
+            (search_query_id, destination_id, estimated_total_usd, flight_out_date, flight_return_date)
+        VALUES %s
+        """,
         rows,
     )
+
+
+# What this same search found the last time this browser ran it on an earlier
+# day (Israel's); no rows when it didn't, or when that run found nothing. Not
+# simply the last run: running it twice in a row would compare it to itself.
+def get_previous_results(
+    cur, session_id, origin_iata, depart_date, return_date, budget_amount, budget_currency,
+    hotel_tier, travelers, rooms,
+):
+    cur.execute(
+        """
+        WITH previous_run AS (
+            SELECT search_query_id, created_at
+            FROM search_queries
+            WHERE session_id = %s AND origin_iata = %s AND depart_date = %s AND return_date = %s
+              AND budget_amount = %s::numeric(10,2)  -- rounded as it was when saved
+              AND budget_currency = %s AND hotel_tier = %s AND travelers = %s AND rooms = %s
+              AND destination_id IS NULL
+              AND (created_at AT TIME ZONE 'Asia/Jerusalem')::date < (now() AT TIME ZONE 'Asia/Jerusalem')::date
+            ORDER BY created_at DESC
+            LIMIT 1
+        )
+        SELECT pr.created_at, sr.destination_id, sr.estimated_total_usd, sr.flight_out_date, sr.flight_return_date
+        FROM previous_run AS pr
+        JOIN search_results AS sr ON sr.search_query_id = pr.search_query_id
+        """,
+        (
+            session_id, origin_iata, depart_date, return_date,
+            budget_amount, budget_currency, hotel_tier, travelers, rooms,
+        ),
+    )
+    return cur.fetchall()
 
 
 # Scoped to one anonymous browser session - there are no user accounts,

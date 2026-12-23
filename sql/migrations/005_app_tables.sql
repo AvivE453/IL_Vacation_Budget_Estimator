@@ -42,5 +42,6 @@ CREATE TABLE search_results (
 );
 
 -- Used by get_recent_searches (/history) to find each search's cheapest
--- result, and by ON DELETE CASCADE above when a search_queries row is deleted.
+-- result, by get_previous_results, and by ON DELETE CASCADE above when a
+-- search_queries row is deleted.
 CREATE INDEX idx_search_results_query ON search_results(search_query_id);

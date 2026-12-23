@@ -153,6 +153,8 @@ def test_estimate_returns_all_three_tiers_in_the_budget_currency(client, cur):
             "total_estimate_amount": 2880.0,
             "flight_seen_on": "2030-05-20",
             "hotel_price_age_days": 0,
+            "previous_total_amount": None,  # this browser's first search
+            "is_new": False,
         }
     ]
     # Luxury: 300 + 7 * 250 = $2050 = 8200 ILS, over the 5000 ILS budget.
@@ -224,6 +226,103 @@ def test_estimate_saves_only_the_requested_tier_to_this_browsers_history(client,
     assert saved["session_id"] == response.cookies["session_id"]
     assert saved["hotel_tier"] == "luxury"
     assert saved["saved"] == 1  # Madrid has no luxury price, so only Barcelona
+
+
+# Runs a search, then moves it back in time, as if it were run then.
+def searched_before(client, cur, ago="4 days", **overrides):
+    response = client.post("/api/v1/estimates", json=search_body(**overrides))
+    cur.execute(
+        "UPDATE search_queries SET created_at = created_at - %s::interval WHERE search_query_id = %s",
+        (ago, response.json()["search_id"]),
+    )
+    return response
+
+
+# Each destination's city, previous total and whether it's new, in one tier of the answer.
+def changes(response, tier="average"):
+    return {
+        d["city_name"]: (d["previous_total_amount"], d["is_new"])
+        for d in response.json()["tiers"][tier]["destinations"]
+    }
+
+
+def test_a_search_run_again_is_compared_to_the_previous_one(client, cur):
+    add_exchange_rate(cur, "ILS", 0.25)
+    add_flight(cur, "BCN", DEPART, RETURN, price_usd=300, price_seen_on=datetime.date(2030, 5, 1))
+    add_hotel(cur, "BCN", avg_usd=50, budget_usd=40)
+    searched_before(client, cur)
+    add_flight(cur, "BCN", DEPART, RETURN, price_usd=200, price_seen_on=datetime.date(2030, 5, 5))
+    add_flight(cur, "MAD", DEPART, RETURN, price_usd=100)
+    add_hotel(cur, "MAD", avg_usd=50, budget_usd=40)
+    cur.execute("UPDATE exchange_rates SET usd_per_unit = 0.2 WHERE currency_code = 'ILS'")
+
+    response = client.post("/api/v1/estimates", json=search_body())
+
+    days = datetime.datetime.now(datetime.UTC) - datetime.datetime.fromisoformat(response.json()["previous_search_at"])
+    assert days.days == 4
+    # $300 + 7 * $50 = $650 then, at today's 0.2: 3250 ILS, not the 2600 shown then.
+    assert changes(response) == {"Barcelona": (3250, False), "Madrid": (None, True)}
+    # Only the requested tier was saved.
+    assert changes(response, "budget") == {"Barcelona": (None, False), "Madrid": (None, False)}
+
+
+def test_a_price_for_other_flight_dates_is_not_compared(client, cur):
+    add_flight(cur, "BCN", DEPART, RETURN + datetime.timedelta(days=1), price_usd=300)
+    add_hotel(cur, "BCN", avg_usd=100)
+    searched_before(client, cur, budget_currency="USD")
+    add_flight(cur, "BCN", DEPART, RETURN, price_usd=200)
+
+    response = client.post("/api/v1/estimates", json=search_body(budget_currency="USD"))
+
+    assert changes(response) == {"Barcelona": (None, False)}
+
+
+def test_the_previous_search_is_the_last_one_of_an_earlier_day(client, cur):
+    add_hotel(cur, "BCN", avg_usd=100)
+    for price, seen_on, ago in [(300, 1, "9 days"), (400, 2, "4 days"), (500, 3, "0 days")]:
+        add_flight(cur, "BCN", DEPART, RETURN, price_usd=price, price_seen_on=datetime.date(2030, 5, seen_on))
+        searched_before(client, cur, ago=ago, budget_currency="USD")
+
+    response = client.post("/api/v1/estimates", json=search_body(budget_currency="USD"))
+
+    assert changes(response) == {"Barcelona": (1100, False)}  # $400 + 7 * $100
+
+
+@pytest.mark.parametrize(("seconds_before_midnight", "compared"), [(0, False), (1, True)])
+def test_a_day_ends_at_midnight_in_israel(client, cur, seconds_before_midnight, compared):
+    add_flight(cur, "BCN", DEPART, RETURN, price_usd=300)
+    add_hotel(cur, "BCN", avg_usd=100)
+    earlier = searched_before(client, cur, budget_currency="USD")
+    cur.execute(
+        "UPDATE search_queries SET created_at ="
+        " date_trunc('day', now(), 'Asia/Jerusalem') - %s * interval '1 second' WHERE search_query_id = %s",
+        (seconds_before_midnight, earlier.json()["search_id"]),
+    )
+
+    response = client.post("/api/v1/estimates", json=search_body(budget_currency="USD"))
+
+    assert (response.json()["previous_search_at"] is not None) is compared
+
+
+# Any one of them makes it a different search.
+@pytest.mark.parametrize("change", [
+    "session_id = 'browser-b'", "origin_iata = 'BCN'", "depart_date = depart_date - 1",
+    "return_date = return_date + 1", "budget_amount = 6000", "budget_currency = 'EUR'", "hotel_tier = 'luxury'",
+    "travelers = 3", "rooms = 2",
+    "destination_id = (SELECT destination_id FROM destinations WHERE iata_code = 'BCN')",
+])
+def test_a_different_search_is_not_the_previous_one(client, cur, change):
+    add_flight(cur, "BCN", DEPART, RETURN, price_usd=300)
+    add_hotel(cur, "BCN", avg_usd=100)
+    earlier = searched_before(client, cur, budget_currency="USD", travelers=2)  # room for a second room
+    cur.execute(
+        f"UPDATE search_queries SET {change} WHERE search_query_id = %s", (earlier.json()["search_id"],)
+    )
+
+    response = client.post("/api/v1/estimates", json=search_body(budget_currency="USD", travelers=2))
+
+    assert response.json()["previous_search_at"] is None
+    assert changes(response) == {"Barcelona": (None, False)}
 
 
 def test_searches_from_one_browser_share_a_session(client, cur):

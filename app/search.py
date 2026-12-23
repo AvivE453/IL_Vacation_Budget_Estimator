@@ -3,10 +3,11 @@
 # for /history, and all amounts converted to the currency the budget was
 # entered in.
 
+import datetime
 from dataclasses import dataclass
 
 from app.currency import from_usd, get_usd_per_unit, to_usd
-from app.queries import estimate_all_tiers, insert_search_query, insert_search_results
+from app.queries import estimate_all_tiers, get_previous_results, insert_search_query, insert_search_results
 
 
 @dataclass
@@ -22,6 +23,7 @@ class SearchOutcome:
     display_currency: str
     budget_amount_display: float | None
     budget_amount_usd: float | None
+    previous_search_at: datetime.datetime | None
     tiers: dict[str, TierResult]
 
 
@@ -43,6 +45,11 @@ def run_search(
     )
     if budget_amount_usd is not None:
         insert_search_results(cur, search_query_id, per_tier[hotel_tier][0])
+    # Of that tier only, so the other two have nothing to be compared to.
+    previous = get_previous_results(
+        cur, session_id, origin_iata, depart_date, return_date,
+        budget_amount, budget_currency, hotel_tier, travelers, rooms,
+    )
 
     if usd_per_unit is not None:
         display_currency, budget_amount_display = budget_currency, budget_amount
@@ -55,9 +62,16 @@ def run_search(
         display_currency=display_currency,
         budget_amount_display=budget_amount_display,
         budget_amount_usd=budget_amount_usd,
+        previous_search_at=previous[0]["created_at"] if previous else None,
         tiers={
             tier: TierResult(
-                estimates=[_with_display_amounts(e, usd_per_unit) for e in estimates],
+                estimates=[
+                    {
+                        **_with_display_amounts(e, usd_per_unit),
+                        **_since_previous(e, previous if tier == hotel_tier else [], usd_per_unit),
+                    }
+                    for e in estimates
+                ],
                 has_missing_data=has_missing_data,
                 exact_dates_only=_exact_dates_only(estimates, depart_date, return_date),
             )
@@ -88,6 +102,20 @@ def _exact_dates_only(estimates, depart_date, return_date):
     return bool(estimates) and (
         estimates[0]["flight_out_date"] == depart_date and estimates[0]["flight_return_date"] == return_date
     )
+
+
+# How a destination stands against the previous run's results. Both totals go
+# through today's rate, so a move of the dollar doesn't look like a price change.
+def _since_previous(estimate, previous, usd_per_unit):
+    before = next((p for p in previous if p["destination_id"] == estimate["destination_id"]), None)
+    same_trip = before is not None and (
+        (before["flight_out_date"], before["flight_return_date"])
+        == (estimate["flight_out_date"], estimate["flight_return_date"])
+    )
+    return {
+        "previous_total_amount": from_usd(before["estimated_total_usd"], usd_per_unit) if same_trip else None,
+        "is_new": bool(previous) and before is None,
+    }
 
 
 def _with_display_amounts(estimate, usd_per_unit):

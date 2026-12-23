@@ -143,7 +143,12 @@ which returns to where the page was scrolled: the results are in the cache, so t
   that links to the destination view with the same search. It tells apart the three empty cases the API reports:
   results, missing data (`has_missing_data`: not the budget's fault), and nothing within budget.
   With no exchange rate for the currency, amounts are in USD and nothing is filtered.
-
+- **What changed since the same search was last run**, on an earlier day
+  ([priceChange.ts](../frontend/src/priceChange.ts)): a line above the cards counts the destinations that got
+  cheaper, got pricier or are new, and a card is tagged when it got cheaper or is new. A change under 5%
+  isn't mentioned, since most prices move a little every day and marking every card would mark none. A
+  new one is "new in the list", not "new in your budget": it may have had no price last time. The API
+  compares only the hotel tier that was searched, so the other two show nothing.
 - **[DestinationCard](../frontend/src/components/DestinationCard.tsx)**: the photo, the flights, the
   hotel, the total and what is left of the budget. The prices' ages turn amber by the same limits as
   `AgeTag`. The country and the airport code come from the destinations list, since an estimate
