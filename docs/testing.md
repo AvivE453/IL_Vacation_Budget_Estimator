@@ -37,7 +37,7 @@ migrations and seed files, never copied from the development data.
 | `vacation_budget_e2e` | Playwright | At the start of every run, with fixed data |
 
 A rebuild uses `DROP DATABASE ... WITH (FORCE)`, so a `psql` session left open on the old copy
-is disconnected instead of failing the run.
+is disconnected instead of failing the run. Only `vacation_budget_migrations_test` is dropped without it.
 
 ## pytest
 
@@ -124,8 +124,9 @@ would hide shows up on every machine.
 - **[src/test/setup.ts](../frontend/src/test/setup.ts)** runs before each test file. The server
   listens when the file loads, not in `beforeAll`: `openapi-fetch` keeps the `fetch` it finds when
   the client is created, which happens when a test file imports the app. `onUnhandledFrame: "error"`
-  fails a test on any request it didn't answer (MSW 3's name; the older `onUnhandledRequest` is
-  silently ignored). After each test: `cleanup()` and `resetHandlers()`.
+  rejects any request the test didn't answer, with an error in the output, so it never reaches the
+  network; the app shows it as a failed request, so the test fails only if it checks what that changes
+  (MSW 3's name; the older `onUnhandledRequest` is silently ignored). After each test: `cleanup()` and `resetHandlers()`.
 - **[src/test/renderApp.tsx](../frontend/src/test/renderApp.tsx)** renders the whole app at a URL:
   the real routes and pages, a `MemoryRouter`, and a new `QueryClient` per test, with the real retry
   rule but no wait between tries.
@@ -165,7 +166,7 @@ a relative URL.
 
 The ports differ from the dev servers' (8000, 5173), so the tests run while the app is open, and
 the servers are never reused, so every run starts from the same data. One worker, since the tests
-share a database and a session. `forbidOnly` in CI; traces kept for failed tests in
+share one database and one API server. `forbidOnly` in CI; traces kept for failed tests in
 `frontend/test-results/`. Google Chrome (`channel: "chrome"`), not Playwright's Chromium, which it
 doesn't ship for Ubuntu 20.04 (the dev machine).
 

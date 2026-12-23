@@ -76,8 +76,8 @@ export default function DestinationPage() {
     queryKey: ["trip", destinationId, query],
     queryFn: () => unwrap(api.GET("/api/v1/destinations/{destination_id}/trip", { params: { path, query } })),
     enabled: ready,
-    // A live search: keep its answer for this session instead of asking again
-    // every time the window regains focus.
+    // A live search: don't ask again when the window regains focus. Five minutes
+    // after the page is left, the answer is dropped.
     staleTime: Infinity,
     // After picking other dates, keep showing the last trip until the new one arrives.
     placeholderData: keepPreviousData,

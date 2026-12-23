@@ -33,14 +33,14 @@ _pool = None
 _pool_lock = threading.Lock()
 
 
-# The server is busy, not broken - the apps answer it with 503, not 500.
+# The server is busy, not broken - the API answers it with 503, not 500.
 class PoolExhausted(Exception):
     pass
 
 
-# Created on first use, not at import: importing the app (tests, CI lint)
-# must not need a reachable database. The lock stops two first requests
-# arriving together from each building a pool.
+# Created on first use, not at import: importing the app (the OpenAPI export
+# and its test) must not need a reachable database. The lock stops two first
+# requests arriving together from each building a pool.
 def _get_pool():
     global _pool
     with _pool_lock:

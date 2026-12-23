@@ -1,7 +1,7 @@
 # Insert controlled rows into the test database. Destinations come from the
 # seed (see conftest.py), so they're referenced by IATA code.
-# Everything is written through the test's own `cur`, so it's rolled back
-# with the rest of the test.
+# They write through the cursor they're given: a pytest test's is rolled back
+# with it; the end-to-end server's is committed.
 
 
 def add_flight(

@@ -69,7 +69,7 @@ def barcelona_id(cur):
 
 
 def test_date_grid_uses_the_rankings_freshness_rule(cur):
-    # The same flight seen twice: only its latest price counts, even though cheaper.
+    # The same flight seen twice: only its latest price counts, even though the older one is cheaper.
     add_flight(cur, "BCN", DEPART, RETURN, price_usd=200, airline_code="IZ", price_seen_on=datetime.date(2030, 5, 1))
     add_flight(cur, "BCN", DEPART, RETURN, price_usd=260, airline_code="IZ", price_seen_on=datetime.date(2030, 5, 3))
     # Another flight on the same trip, cheaper but seen before the newest price: superseded.

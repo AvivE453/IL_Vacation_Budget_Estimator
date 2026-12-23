@@ -52,7 +52,8 @@ resource "aws_lambda_function" "jobs" {
   architectures = ["x86_64"]
   handler       = "etl.lambda_jobs.handler"
   filename      = "${path.module}/../build/lambda.zip"
-  # Lambda's maximum. A flights shard takes 3-7 minutes; the rest, seconds.
+  # Lambda's maximum. A flights shard usually takes 3-8 minutes, but one ran into
+  # this limit (2026-12-16); a hotels run takes about 5; the rest, seconds.
   timeout = 900
   # The jobs wait on the network, not the CPU.
   memory_size = 512
@@ -134,7 +135,6 @@ resource "aws_iam_role_policy" "scheduler" {
   })
 }
 
-# One schedule per entry in job_schedules.
 resource "aws_scheduler_schedule" "jobs" {
   for_each = local.job_schedules
 

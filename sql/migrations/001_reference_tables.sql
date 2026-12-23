@@ -1,5 +1,4 @@
 -- Reference/lookup tables: countries, airports, airlines, exchange_rates.
--- These hold generic, reusable reference data.
 
 CREATE TABLE countries (
     country_code   CHAR(2) PRIMARY KEY,

@@ -40,7 +40,7 @@ npm run gen:api     # after api/openapi.json changes: regenerates src/api/schema
 | `src/pages/` | One component per route |
 | `src/components/` | The parts the pages use: the search form, the results, the cards (a destination, a flight, a past search), the date grid, the age tag, a photo's credit |
 | `src/api/` | The typed client (`client.ts`) and the generated types (`schema.d.ts`) |
-| `src/queryClient.ts` | The query cache, its retry rule, and what it keeps for as long as the tab is open |
+| `src/queryClient.ts` | The query cache, its retry rule, and what it keeps until the page is reloaded |
 | `src/lastSearch.ts` | Running a search, keeping the last one, and running a past one again |
 | `src/priceChange.ts` | What changed since the same search was last run |
 | `src/format.ts`, `src/links.ts` | Formatting (dates, money, Hebrew counts and names), the destination view's URL, and the links to Aviasales and Google Hotels |
@@ -166,8 +166,8 @@ which returns to where the page was scrolled: the results are in the cache, so t
 
 - **[HistoryPage](../frontend/src/pages/HistoryPage.tsx)** shows a
   [card](../frontend/src/components/SearchCard.tsx) per search: what was asked, how many destinations
-  it found and the cheapest, with its photo and the price on the day of the search. A search for one
-  destination has its own tag, and shows that destination instead.
+  it found and the cheapest, with its photo and the price found that day, converted at today's exchange
+  rate. A search for one destination has its own tag, and shows that destination instead.
 - **The whole card is one button** that runs the search again with today's prices (`useSearchAgain` in
   [lastSearch.ts](../frontend/src/lastSearch.ts)): it fills the form, starts the estimate and opens
   `/#results`, where the search page scrolls past the form to the answer. That saves another search,
@@ -201,7 +201,7 @@ which returns to where the page was scrolled: the results are in the cache, so t
   both ends of the return dates, move them a week while the grid still holds a possible trip; picking a
   cell makes it the search. On a phone the grid scrolls sideways and the departure dates stay in place.
 - **[AgeTag](../frontend/src/components/AgeTag.tsx)**: "seen N days ago", amber once a flight
-  price is over 7 days old or a hotel price over 30.
+  price is over 7 days old or a hotel price over 30, or when the age is unknown.
 
 ## Hebrew and right to left
 

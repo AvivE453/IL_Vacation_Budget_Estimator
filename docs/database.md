@@ -144,9 +144,9 @@ hotel search per user search would use up the monthly quota.
   - 1–9 travelers and 1–9 rooms, and no more rooms than travelers;
   - the hotel tier is one of `budget`, `average` or `luxury`.
 
-A search for one destination, made in the form, is saved with no rows in `search_results`: there's no
-ranking to store, and its live flight results go to `flight_price_observations` instead. Opening a
-destination's page any other way isn't saved.
+A search for one destination, made in the form or run again from the history, is saved with no rows in
+`search_results`: there's no ranking to store, and its live flight results go to
+`flight_price_observations` instead. Opening a destination's page from the results or a link isn't saved.
 
 ## Integrity: what the database enforces
 
@@ -202,4 +202,4 @@ AWS, after that morning's collection ([etl.md](etl.md)):
 |---|---|
 | `cleanup_old_flights` | Flights whose return date is more than 3 months past |
 | `cleanup_old_hotels` | Hotel prices not refreshed in 3 months: the destination shows a missing hotel price until it's collected again |
-| `cleanup_old_searches` | Searches older than 30 days, the session cookie's lifetime, with their results. A browser that keeps coming back sees its last 30 days |
+| `cleanup_old_searches` | Searches older than 30 days, the session cookie's lifetime, with their results. A browser that keeps coming back sees about its last 30 days (the cleanup is weekly), at most 20 searches |

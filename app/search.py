@@ -80,8 +80,8 @@ def run_search(
     )
 
 
-# The currency a saved search is shown in, and its rate: the one it was made
-# in, or USD when no rate is on file for it.
+# The currency to show amounts in, and its rate: the one asked for, or USD when
+# no rate is on file for it.
 def display_currency_and_rate(cur, currency):
     try:
         return currency, get_usd_per_unit(cur, currency)

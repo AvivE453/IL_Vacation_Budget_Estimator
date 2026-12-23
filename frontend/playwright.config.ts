@@ -8,7 +8,7 @@ const WEB_PORT = 5174;
 
 export default defineConfig({
   testDir: "e2e",
-  // Each test writes searches to the same database and session - one at a time.
+  // The tests share one database and one API server: one at a time.
   workers: 1,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",

@@ -31,7 +31,7 @@ export type FormValues = {
 // datesPassed: filled from a past search that couldn't run, until the next submit.
 export type SavedForm = { mode: Mode; values: FormValues; datesPassed?: boolean };
 
-// Under "last-search", which createQueryClient keeps for as long as the tab lives.
+// Under "last-search", which createQueryClient keeps until the page is reloaded.
 const RESULTS_KEY = ["last-search", "results"];
 export const FORM_KEY = ["last-search", "form"];
 const ESTIMATE_KEY = ["estimate"];

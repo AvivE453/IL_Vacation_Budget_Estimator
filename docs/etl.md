@@ -34,8 +34,8 @@ Store parameter under that path into the environment (`/vacation-budget/api/DB_U
 
 **On Lambda** a scheduled job runs through one entry point, [lambda_jobs.py](../etl/lambda_jobs.py):
 the event names the job (`{"job": "flights", "shard": 0}`) and it calls that job's `main()`, the
-same one the command line runs. A full flights run takes about 9–11 minutes, close to Lambda's
-15-minute limit, so the schedule runs it as two shards of its months (`FLIGHT_SHARDS`: 0–3 and
+same one the command line runs (the backup's runs only here). A full flights run takes about 9–11
+minutes, close to Lambda's 15-minute limit, so the schedule runs it as two shards of its months (`FLIGHT_SHARDS`: 0–3 and
 4–6); from the command line `main()` still collects all seven.
 
 **The schedule** (`job_schedules` in [infra/jobs.tf](../infra/jobs.tf), Israel time), run by
@@ -74,7 +74,8 @@ look back. Nor is a missed run of the exchange rates or the cleanups. The functi
 
 ## Setting up a database
 
-Run once, in this order (each table references the one before it):
+Run once, in this order (the migrations first, and the airports before the destinations that
+reference them):
 
 ```bash
 uv run python -m etl.loaders.run_migrations
@@ -137,7 +138,7 @@ could succeed:
 
 - **429 (rate limit):** waits exactly the `X-Rate-Limit-Reset` seconds the response gives. The
   limit is 600 requests per minute, from the response headers.
-- **5xx, connection errors, timeouts (15s):** waits 1 to 10 seconds, growing each attempt.
+- **5xx, connection errors, timeouts (15s):** waits 1 second, then 2.
 - **Anything else** (a 401 for a bad token, say) fails at once.
 
 A call that still fails is counted as an error, its message printed, and the run moves on to the
@@ -232,7 +233,7 @@ uv run python -m etl.loaders.cleanup_old_searches
   them (`ON DELETE CASCADE`). 30 days is also the session cookie's lifetime, counted from the last
   search or look at the history (`SESSION_MAX_AGE` in [api/deps.py](../api/deps.py)): a browser away
   that long has a new session and can't reach its old searches, and one that keeps coming back sees
-  its last 30 days.
+  about its last 30 days (the cleanup is weekly), at most 20 searches.
 
 The history itself is only in the database; the browser holds just the session id cookie.
 

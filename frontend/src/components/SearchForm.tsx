@@ -96,7 +96,7 @@ export default function SearchForm({ origins, destinations, isSubmitting, onEsti
 
   const submitLabel = mode === "all" ? "מצאו לי יעדים" : "הראו את היעד";
 
-  // One handler for every input: each one's `name` is the field it updates.
+  // For every input without a handler of its own: its `name` is the field it updates.
   function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const { name, value } = event.target;
     update({ [name]: value });

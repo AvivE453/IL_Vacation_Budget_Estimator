@@ -1,5 +1,6 @@
-# Loads config/secrets from .env into these constants - imported by both
-# app/ and etl/ code that needs the DB URL or an API key.
+# Config and secrets as constants, from the environment: .env locally, SSM
+# Parameter Store on Lambda. Imported by both app/ and etl/ code that needs the
+# DB URL or an API key.
 
 import os
 
@@ -35,6 +36,6 @@ SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "")
 BACKUP_BUCKET = os.environ.get("BACKUP_BUCKET", "")
 # "on" marks the session cookie Secure (sent over HTTPS only) - for the site
 # behind CloudFront. Off by default: local development runs over plain http,
-# where a browser would drop a Secure cookie and every request would start a
-# new session.
+# where a browser may drop a Secure cookie (Chrome keeps one only on localhost)
+# and every request would start a new session.
 SECURE_COOKIES = os.environ.get("SECURE_COOKIES", "off") == "on"

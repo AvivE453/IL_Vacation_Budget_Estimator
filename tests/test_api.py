@@ -2,8 +2,11 @@
 # overridden with the test's own cursor, so everything a route reads and
 # writes stays inside the test's rolled-back transaction.
 #
-# The SQL behind each route is checked in test_queries.py; these check the
-# JSON contract React will rely on - field names, types, and how gaps look.
+# These check the JSON contract React relies on - field names, types, and how
+# gaps look - and the SQL of saved searches, of the comparison to a previous
+# one and of storing live flights, which is checked only here. The estimate's
+# SQL is checked in test_estimate.py; the date grid's, the collected flights'
+# and the data-quality page's in test_queries.py.
 
 import datetime
 from contextlib import contextmanager
@@ -431,7 +434,7 @@ def statements_for(counting, request):
     return counting.executed - before
 
 
-# One exchange-rate lookup per request and one INSERT for all saved results -
+# One exchange-rate lookup per request and one INSERT per 100 saved results -
 # not one of each per destination.
 def test_estimate_statement_count_does_not_grow_with_destinations(client, cur, counting):
     add_exchange_rate(cur, "ILS", 0.27)
@@ -556,8 +559,8 @@ def test_new_browser_has_no_searches_and_gets_a_session(client):
     assert response.cookies["session_id"]
 
 
-# Secure only behind HTTPS (SECURE_COOKIES=on): over local http a browser
-# would drop a Secure cookie, and every request would start a new session.
+# Secure only behind HTTPS (SECURE_COOKIES=on): over local http a browser may
+# drop a Secure cookie, and every request would start a new session.
 @pytest.mark.parametrize("secure", [False, True])
 def test_session_cookie_is_secure_only_when_configured(client, monkeypatch, secure):
     monkeypatch.setattr(deps_module, "SECURE_COOKIES", secure)

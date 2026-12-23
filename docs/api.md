@@ -41,7 +41,8 @@ returns rows, which is also how the tests call it.
     from the last search or look at the history. Not signed: there's nothing in it to tamper
     with, and another browser's id can't be guessed.
     `SECURE_COOKIES=on` also marks it `Secure` (HTTPS only), as on AWS; it stays off locally,
-    where a browser would drop a `Secure` cookie sent over plain `http`.
+    where a browser may drop a `Secure` cookie sent over plain `http` (Chrome keeps one only on
+    `localhost`).
 - **[api/errors.py](../api/errors.py)** describes the API's own 404 and 503 bodies
   (`{"detail": "..."}`) so they're in the schema too. 422s keep FastAPI's shape.
 - **Concurrency.** Routes are plain `def`, so FastAPI runs each request in a worker thread;
@@ -149,10 +150,10 @@ destination view's fallback and the date grid all use it, so they agree. Rule 4 
 
 ### The hotel
 
-`hotel_prices` holds three nightly prices per city: the average of its 10 cheapest hotels, of
-all of them, and of its 10 priciest. A `CROSS JOIN` with the three tier names turns each city
-into three rows, one price each. **Nights come from the matched flight**, not the request: the
-nearest dates don't keep the trip's length, and one total must describe one trip. A city
+The estimate uses three nightly prices per city from `hotel_prices`: the average of its 10 cheapest
+hotels, of all of them, and of its 10 priciest (half the sample each when there are fewer than 20).
+A `CROSS JOIN` with the three tier names turns each city into three rows, one price each.
+**Nights come from the matched flight**, not the request: the nearest dates don't keep the trip's length, and one total must describe one trip. A city
 without a tier price (too few hotels to split) is missing data for that tier, not its average.
 
 ### The rules, and their order
@@ -181,7 +182,7 @@ trip at $800 and leave nothing. `tests/test_estimate.py` locks in each rule.
 2. converts the budget to USD, since every stored price is in USD;
 3. estimates all three tiers;
 4. saves one `search_queries` row (what was asked, the browser, the tier picked), and one
-   `search_results` row per destination in the picked tier's results, in one `INSERT`;
+   `search_results` row per destination in the picked tier's results, up to 100 in one `INSERT`;
 5. reads what the same search found last time (below);
 6. converts every amount back to the budget's currency.
 

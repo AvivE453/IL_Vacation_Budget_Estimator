@@ -98,9 +98,9 @@ HOTEL_TIERS = ("budget", "average", "luxury")
 # - A tier price a city doesn't have (too few hotels to split) is missing
 #   data, not the average in disguise.
 # - has_missing_data is True only when NOT ONE destination has both a flight
-#   and a hotel: it tells "no data for these dates" apart from "the budget or
-#   the exact-date rule excluded them all". "Some destination lacks data"
-#   would be true on almost every search with ~100 destinations.
+#   and a hotel: it tells "no data for these dates" apart from "the budget
+#   excluded them all". "Some destination lacks data" would be true on almost
+#   every search with ~100 destinations.
 #
 # Flight prices are per passenger (Travelpayouts), hotel prices per room for
 # two adults (SerpApi's default occupancy - the collector doesn't set one).
@@ -253,7 +253,7 @@ def insert_search_results(cur, search_query_id, estimates):
         )
         for e in estimates
     ]
-    # One multi-row INSERT for every destination instead of one per row.
+    # Multi-row INSERTs (execute_values sends 100 rows at a time) instead of one per row.
     psycopg2.extras.execute_values(
         cur,
         """

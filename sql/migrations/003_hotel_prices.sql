@@ -3,7 +3,7 @@
 -- not append-only like flight_price_observations 
 -- SerpApi's 250 searches/month cap rules out repeated snapshots (for free)
 --
--- avg/luxury tier columns: average of the cheapest/priciest ~10 hotels in
+-- budget/luxury tier columns: average of the cheapest/priciest ~10 hotels in
 -- the sample, alongside the plain average, so the app can offer a
 -- budget/average/luxury choice. Nullable - too small a sample to split
 -- means missing data, not a zero.

@@ -1,7 +1,8 @@
 # AWS Lambda's entry point for the scheduled jobs. Each
 # EventBridge schedule invokes it with an event naming one job, e.g.
 #   {"job": "flights", "shard": 0}
-# and it runs that job's main(), the same one the command line runs.
+# and it runs that job's main(), the same one the command line runs (the
+# backup's runs only here).
 
 import json
 import time

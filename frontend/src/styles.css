@@ -262,7 +262,7 @@ nav a.active {
   transform: translateY(-1px);
 }
 
-/* A row of options where one is chosen: search mode, currency, hotel tier. */
+/* A row of options where one is chosen: currency, hotel tier. */
 .segmented {
   display: flex;
   flex-wrap: wrap;
